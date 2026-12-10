@@ -1,19 +1,6 @@
 'use strict';
 
 /* ==========================================================================
-   FOLDOLOGY GUIDE
-   --------------------------------------------------------------------------
-   1. Fold engine  - a tiny flat-origami simulator. The paper is a stack of
-                     convex polygons. A fold splits every polygon along a line,
-                     reflects one side and stacks it on top (valley) or behind
-                     (mountain). Because the diagrams are computed rather than
-                     drawn by hand, every step is geometrically consistent.
-   2. Models       - 3 levels x 3 folds, written as lists of fold operations.
-   3. Renderer     - draws a step as SVG, animates it, and adds guide marks.
-   4. UI           - level picker, fold picker and the step-by-step guide.
-   ========================================================================== */
-
-/* ==========================================================================
    1. FOLD ENGINE
    ========================================================================== */
 const EPS = 1e-7;
@@ -24,18 +11,15 @@ const MOUNTAIN = 'mountain';
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
 
-/** Describe an infinite fold line: anchor point, unit direction, unit normal. */
 function makeLine(line) {
     const d = sub(line[1], line[0]);
-    const len = Math.hypot(d[0], d[1]);
+    const len = Math.hypot(d[0], d[1]) || 1;
     const ux = d[0] / len, uy = d[1] / len;
     return { a: line[0], d: [ux, uy], n: [-uy, ux] };
 }
 
-/** Signed distance from point p to the line. */
 const dist = (p, L) => dot(sub(p, L.a), L.n);
 
-/** Mirror a point across the line. */
 function reflect(p, L) {
     const k = 2 * dist(p, L);
     return [p[0] - k * L.n[0], p[1] - k * L.n[1]];
@@ -57,11 +41,10 @@ function polyCentroid(pts) {
         const c = p[0] * q[1] - q[0] * p[1];
         a += c; cx += (p[0] + q[0]) * c; cy += (p[1] + q[1]) * c;
     }
-    if (Math.abs(a) < EPS) return pts[0];
+    if (Math.abs(a) < EPS) return pts[0] || [100, 100];
     return [cx / (3 * a), cy / (3 * a)];
 }
 
-/** Sutherland-Hodgman clip: keep the part of a convex polygon where sgn*dist >= 0. */
 function clipPoly(pts, L, sgn) {
     const out = [];
     for (let i = 0; i < pts.length; i++) {
@@ -76,17 +59,17 @@ function clipPoly(pts, L, sgn) {
     return out;
 }
 
-/** Clip a line segment to the same half-plane. Returns null if nothing is left. */
 function clipSeg(s, L, sgn) {
     const dp = sgn * dist(s[0], L), dq = sgn * dist(s[1], L);
     if (dp >= -EPS && dq >= -EPS) return s;
     if (dp <= EPS && dq <= EPS) return null;
-    const t = dp / (dp - dq);
+    const denom = dp - dq;
+    if (Math.abs(denom) < EPS) return null;
+    const t = dp / denom;
     const x = [s[0][0] + (s[1][0] - s[0][0]) * t, s[0][1] + (s[1][1] - s[0][1]) * t];
     return dp > 0 ? [s[0], x] : [x, s[1]];
 }
 
-/** The part of the infinite line that lies inside a convex polygon, as [tMin, tMax]. */
 function lineSpan(pts, L) {
     let lo = Infinity, hi = -Infinity;
     const take = (p) => { const t = dot(sub(p, L.a), L.d); lo = Math.min(lo, t); hi = Math.max(hi, t); };
@@ -95,25 +78,25 @@ function lineSpan(pts, L) {
         const dp = dist(p, L), dq = dist(q, L);
         if (Math.abs(dp) < 1e-6) take(p);
         if ((dp > 1e-6 && dq < -1e-6) || (dp < -1e-6 && dq > 1e-6)) {
-            const t = dp / (dp - dq);
-            take([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+            const denom = dp - dq;
+            if (Math.abs(denom) > EPS) {
+                const t = dp / denom;
+                take([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+            }
         }
     }
     return hi - lo > 1 ? [lo, hi] : null;
 }
 
 const pointAt = (L, t) => [L.a[0] + L.d[0] * t, L.a[1] + L.d[1] * t];
-
 const makePoly = (pts, side, marks, creases) => ({ pts, side, marks, creases });
 
-/** Does this fold apply to this layer? Layers are selected by "marks". */
 function isEligible(poly, op) {
     if (op.only && !poly.marks.includes(op.only)) return false;
     if (op.except && poly.marks.includes(op.except)) return false;
     return true;
 }
 
-/** Split every eligible layer along the fold line into a base part and a flap part. */
 function splitFold(state, op) {
     const L = makeLine(op.line);
     const sgn = Math.sign(dist(op.flap, L)) || 1;
@@ -129,7 +112,6 @@ function splitFold(state, op) {
     return { L, sgn, base, flap };
 }
 
-/** Complete a fold: reflect the flap, flip its colour, and stack it. */
 function applyFold(split, op) {
     const { L, base, flap } = split;
     const r = (p) => reflect(p, L);
@@ -138,11 +120,10 @@ function applyFold(split, op) {
         1 - p.side,
         op.mark ? p.marks.concat(op.mark) : p.marks,
         p.creases.map((s) => s.map(r))
-    )).reverse(); // turning a stack over reverses its layer order
+    )).reverse();
     return { polys: op.kind === MOUNTAIN ? flipped.concat(base) : base.concat(flipped) };
 }
 
-/** A "fold and unfold" leaves the shape alone but adds a crease line to each layer. */
 function addCrease(state, op) {
     const L = makeLine(op.line);
     return {
@@ -155,7 +136,6 @@ function addCrease(state, op) {
     };
 }
 
-/** Turn the whole model over (left to right) about a vertical axis. */
 function flipState(state, axis) {
     const f = (p) => [2 * axis - p[0], p[1]];
     return {
@@ -163,7 +143,6 @@ function flipState(state, axis) {
     };
 }
 
-/** Pieces in mid-fold: the flap swings about the crease (a simple cosine foreshortening). */
 function animateFold(split, op, t) {
     const tt = op.unfold ? 1 - Math.abs(2 * t - 1) : t;
     const k = 1 - Math.cos(Math.PI * tt);
@@ -191,7 +170,6 @@ function animateFlip(state, axis, t) {
     return polys;
 }
 
-/** Where to draw the dashed crease and the arrow for a fold, measured on the starting state. */
 function guideFor(state, op) {
     const split = splitFold(state, op);
     const { L } = split;
@@ -212,7 +190,6 @@ function guideFor(state, op) {
     return { type: 'fold', kind: op.kind, seg: [pointAt(L, lo), pointAt(L, hi)], c1, c2: reflect(c1, L), d: L.d };
 }
 
-/** Build the state after every step for a model. */
 function buildModel(model) {
     let state = { polys: [makePoly(model.shape.map((p) => p.slice()), 0, [], [])] };
     model.initial = state;
@@ -240,8 +217,7 @@ function buildModel(model) {
 }
 
 /* ==========================================================================
-   2. MODELS  (3 levels x 3 folds)
-   Coordinates: paper is 200 units wide; y points down.
+   2. MODELS (3 levels x 3 folds)
    ========================================================================== */
 const valley = (a, b, flap, extra) => Object.assign({ type: 'fold', line: [a, b], flap, kind: VALLEY }, extra);
 const mountain = (a, b, flap, extra) => Object.assign({ type: 'fold', line: [a, b], flap, kind: MOUNTAIN }, extra);
@@ -251,7 +227,6 @@ const flip = (axis) => ({ type: 'flip', axis: axis === undefined ? 100 : axis })
 const SQUARE = [[0, 0], [200, 0], [200, 200], [0, 200]];
 const DIAMOND = [[100, 0], [200, 100], [100, 200], [0, 100]];
 
-/** The standard "blintz": fold all four corners of a square into its centre. */
 const blintzOf = (lo, hi) => {
     const m = (lo + hi) / 2;
     return [
@@ -261,7 +236,7 @@ const blintzOf = (lo, hi) => {
         valley([m, hi], [lo, m], [lo + 10, hi - 10])
     ];
 };
-/** Same idea for a diamond: fold its four points into the centre. */
+
 const diamondBlintz = (lo, hi) => {
     const m = (lo + hi) / 2;
     return [
@@ -275,23 +250,22 @@ const diamondBlintz = (lo, hi) => {
 const LEVELS = [
     {
         id: 'beginner', name: 'Beginner', color: 'var(--beginner)',
-        blurb: 'Short, forgiving folds that need only straight edges and corners. Perfect for a first session.',
+        blurb: 'Short, forgiving folds that need only straight edges and corners. Great for getting started.',
         range: '4 to 5 steps'
     },
     {
         id: 'intermediate', name: 'Intermediate', color: 'var(--intermediate)',
-        blurb: 'Folds with layers, flipping the paper and creases you make and then unfold.',
+        blurb: 'Layered folds, flipping the paper over, and creases you make and unfold.',
         range: '6 to 7 steps'
     },
     {
         id: 'expert', name: 'Expert', color: 'var(--expert)',
-        blurb: 'Precise angles, repeated folds and shaped details. Take your time and crease sharply.',
-        range: '5 to 6 steps, tighter angles'
+        blurb: 'Precise angles, repeated corner folds, and shaped details.',
+        range: '5 to 6 steps'
     }
 ];
 
 const MODELS = [
-    /* ----------------------------- BEGINNER ----------------------------- */
     {
         id: 'fox', level: 'beginner', name: 'Fox Face',
         blurb: 'A triangle, two ears and a nose. Quick to fold and easy to decorate.',
@@ -303,120 +277,116 @@ const MODELS = [
             {
                 title: 'Fold into a triangle',
                 text: 'Turn the square so it looks like a diamond, coloured side up. Fold the top corner down to meet the bottom corner and press the crease flat.',
-                tip: 'Match the corners exactly before you press. A crisp first fold keeps every later fold neat.',
+                tip: 'Match the corners before pressing so both sides line up cleanly.',
                 ops: [valley([0, 100], [200, 100], [100, 50])],
                 dots: [[100, 200]]
             },
             {
                 title: 'Fold the left ear',
-                text: 'Fold the left corner down and in along the dashed line. The crease starts about a third of the way along the top edge. The sharp point it leaves at the top is the ear.',
+                text: 'Fold the left corner up and in along the dashed line to form the left ear.',
                 ops: [valley([70, 100], [50, 150], [20, 110])]
             },
             {
                 title: 'Fold the right ear',
-                text: 'Do the same on the right so both ears match. Compare the two sides before you press hard.',
+                text: 'Do the same on the right so both ears match.',
                 ops: [valley([130, 100], [150, 150], [180, 110])]
             },
             {
                 title: 'Fold up the nose',
-                text: 'Fold the bottom tip up along the dashed line to make the fox\'s nose.',
+                text: 'Fold the bottom tip up along the dashed line to shape the nose.',
                 tip: 'A smaller fold gives a pointier nose.',
                 ops: [valley([0, 170], [200, 170], [100, 190])]
             },
             {
-                title: 'Turn over and add a face',
-                text: 'Flip the fox over from left to right. Draw two eyes and whiskers, and your fox is ready.',
+                title: 'Turn over and finish',
+                text: 'Flip the fox over from left to right and draw eyes and whiskers.',
                 ops: [flip(100)]
             }
         ]
     },
     {
         id: 'kite', level: 'beginner', name: 'Diamond Kite',
-        blurb: 'Fold two edges onto a diagonal and you get a classic kite shape.',
+        blurb: 'Fold two edges onto a diagonal to create a classic kite.',
         paper: 'One 15 cm square, coloured side up', time: '3 min',
         front: '#38bdf8', back: '#fef3c7', edge: '#075985',
         shape: SQUARE, view: [-20, -20, 240, 240],
-        finish: 'Tape a ribbon to the bottom point for a tail and your kite is ready to hang.',
+        finish: 'Attach a ribbon to the bottom corner for a tail.',
         steps: [
             {
                 title: 'Fold the top edge to the diagonal',
-                text: 'Picture a line from the top-left to the bottom-right corner (the dotted line). Fold the top edge down so it lies exactly on that line. The crease starts at the top-left corner.',
-                tip: 'Line up the folded edge with the dotted line along its full length, not just at one end.',
+                text: 'Fold the top edge down so it meets the diagonal dotted line starting from the top-left corner.',
+                tip: 'Line up the edge along its full length before creasing.',
                 ops: [valley([0, 0], [200, 82.84], [150, 10])],
                 refs: [[[0, 0], [200, 200]]]
             },
             {
                 title: 'Fold the left edge to the diagonal',
-                text: 'Now bring the left edge across to the same diagonal. You are making a mirror image of the last fold.',
+                text: 'Bring the left edge across to the same diagonal line.',
                 ops: [valley([0, 0], [82.84, 200], [10, 150])],
                 refs: [[[0, 0], [200, 200]]]
             },
             {
                 title: 'Fold up the tail tip',
-                text: 'Fold the bottom-right corner up a little to make a neat point for the tail.',
+                text: 'Fold the bottom-right corner up slightly to form a neat tail point.',
                 ops: [valley([200, 150], [150, 200], [195, 195])]
             },
             {
-                title: 'Turn over and finish',
-                text: 'Flip the kite over. The clean side is the front.',
+                title: 'Turn over',
+                text: 'Flip the kite over so the smooth front faces up.',
                 ops: [flip(100)]
             }
         ]
     },
     {
         id: 'envelope', level: 'beginner', name: 'Letter Envelope',
-        blurb: 'Four corners to the middle make a neat little envelope for notes.',
+        blurb: 'Four corners folded to the centre make a pocket envelope.',
         paper: 'One 15 cm square, turned like a diamond', time: '4 min',
         front: '#f472b6', back: '#fff1f2', edge: '#9d174d',
         shape: DIAMOND, view: [-20, -20, 240, 240],
-        finish: 'Slip a note inside and tuck the top point under the flap to close it.',
+        finish: 'Slip a small note inside and tuck the top tip in to close.',
         steps: [
             {
                 title: 'Fold the bottom corner to the centre',
-                text: 'Turn the square into a diamond. Fold the bottom corner up so its tip lands on the centre of the paper (the green ring).',
-                tip: 'To find the centre, lightly fold the paper corner to corner and open it again.',
+                text: 'Fold the bottom corner up so its tip reaches the centre marker.',
                 ops: [valley([0, 150], [200, 150], [100, 180])],
                 dots: [[100, 100]]
             },
             {
                 title: 'Fold in the left corner',
-                text: 'Fold the left corner across so its tip also reaches the centre.',
+                text: 'Fold the left corner inward so its tip meets the centre.',
                 ops: [valley([50, 0], [50, 200], [20, 100])],
                 dots: [[100, 100]]
             },
             {
                 title: 'Fold in the right corner',
-                text: 'Repeat on the right. The two side flaps should meet in the middle without overlapping.',
+                text: 'Fold the right corner inward to meet the centre.',
                 ops: [valley([150, 0], [150, 200], [180, 100])],
                 dots: [[100, 100]]
             },
             {
                 title: 'Close the top flap',
-                text: 'Fold the top corner down to the centre to close the envelope. Tuck the tip under the bottom flap to lock it.',
+                text: 'Fold the top corner down to close the envelope.',
                 ops: [valley([0, 50], [200, 50], [100, 20])],
                 dots: [[100, 100]]
             }
         ]
     },
-
-    /* --------------------------- INTERMEDIATE --------------------------- */
     {
         id: 'hat', level: 'intermediate', name: 'Paper Hat',
-        blurb: 'Fold a rectangle into a triangle hat with a turned-up brim on both sides.',
+        blurb: 'Fold a rectangle into a classic hat with turned-up brims.',
         paper: 'One A4 sheet cut to 20 x 26 cm', time: '6 min',
         front: '#f59e0b', back: '#fef3c7', edge: '#92400e',
         shape: [[0, 0], [200, 0], [200, 260], [0, 260]], view: [-20, -20, 240, 300],
-        finish: 'Open the bottom, set it on your head, and shape the peak.',
+        finish: 'Open the bottom and gently shape the crown.',
         steps: [
             {
                 title: 'Fold the sheet in half',
-                text: 'Hold the rectangle upright. Fold the top edge down to the bottom edge, making a wide, flat double layer.',
+                text: 'Fold the top edge down to the bottom edge to make a horizontal double layer.',
                 ops: [valley([0, 130], [200, 130], [100, 50], { mark: 'a' })]
             },
             {
                 title: 'Fold in the top corners',
-                text: 'Fold both top corners down so they meet at the centre point (the green ring). Fold through both layers at once.',
-                tip: 'The folded edge now forms the peak of the hat. Keep it centred.',
+                text: 'Fold both top corners down so they meet at the bottom centre.',
                 ops: [
                     valley([100, 130], [0, 230], [10, 140]),
                     valley([100, 130], [200, 230], [190, 140])
@@ -425,106 +395,105 @@ const MODELS = [
             },
             {
                 title: 'Fold up the front brim',
-                text: 'Fold only the front layer of the bottom strip up along the dashed line. It covers the points of the two triangles.',
+                text: 'Fold the front bottom strip up along the dashed line.',
                 ops: [valley([0, 230], [200, 230], [100, 250], { only: 'a' })]
             },
             {
                 title: 'Turn the hat over',
-                text: 'Flip the whole hat over from left to right. The loose back layer is now facing you.',
+                text: 'Flip the model from left to right to reach the back brim.',
                 ops: [flip(100)]
             },
             {
                 title: 'Fold up the back brim',
-                text: 'Fold the bottom strip of this layer up the same way so both brims match.',
+                text: 'Fold the remaining bottom strip up to match the front brim.',
                 ops: [valley([0, 230], [200, 230], [100, 250], { except: 'a' })]
             },
             {
-                title: 'Open and wear it',
-                text: 'Put your fingers in the bottom opening and gently pull it apart. Press the sides so the hat stands up.',
+                title: 'Open the hat',
+                text: 'Pull the bottom opening apart gently so the hat opens.',
                 ops: []
             }
         ]
     },
     {
         id: 'plane', level: 'intermediate', name: 'Dart Paper Plane',
-        blurb: 'The classic dart. It uses a centre crease, a fold in half and angled wings.',
+        blurb: 'A centre crease, symmetrical nose folds, and angled wings.',
         paper: 'One A4 sheet cut to 20 x 30 cm', time: '5 min',
         front: '#3b82f6', back: '#dbeafe', edge: '#1e3a8a',
         shape: [[0, 0], [200, 0], [200, 300], [0, 300]], view: [-40, -20, 280, 340],
-        finish: 'Hold the plane under the body, aim slightly upwards and throw it gently.',
+        finish: 'Hold beneath the fuselage and launch with a smooth, gentle toss.',
         steps: [
             {
                 title: 'Crease the centre line',
-                text: 'Fold the sheet in half lengthways, crease it well, then unfold. You now have a centre line to guide later folds.',
+                text: 'Fold lengthways, press the crease, and unfold to mark the centre line.',
                 ops: [crease([100, 0], [100, 300], [50, 150])]
             },
             {
                 title: 'Fold in the top corners',
-                text: 'Fold both top corners in so the top edges run along the centre crease. A sharp point forms at the top.',
+                text: 'Fold both top corners to the centre crease to form a sharp nose.',
                 ops: [
                     valley([100, 0], [0, 100], [10, 10]),
                     valley([100, 0], [200, 100], [190, 10])
                 ]
             },
             {
-                title: 'Fold the slanted edges in',
-                text: 'Fold each slanted edge in to the centre line again. The crease starts at the nose and runs down to the side edge.',
-                tip: 'Keep the nose sharp: line up the folded edge with the centre line as you press.',
+                title: 'Fold slanted edges in',
+                text: 'Fold both slanted edges inward toward the centre line.',
                 ops: [
                     valley([100, 0], [-24.26, 300], [20, 150]),
                     valley([100, 0], [224.26, 300], [180, 150])
                 ]
             },
             {
-                title: 'Fold the plane in half',
-                text: 'Fold the plane in half along the centre line with the flaps on the outside. This is a mountain fold: the left half goes behind.',
+                title: 'Mountain-fold in half',
+                text: 'Fold the glider in half away from you along the centre line.',
                 ops: [mountain([100, 0], [100, 300], [20, 200], { mark: 'b' })]
             },
             {
                 title: 'Fold down the first wing',
-                text: 'Fold the front wing down along the dashed line, parallel to the body. The wing edge should land level with the body.',
+                text: 'Fold the visible wing down along the dashed line.',
                 ops: [valley([150, 0], [150, 300], [180, 200], { except: 'b' })]
             },
             {
-                title: 'Turn the plane over',
-                text: 'Flip it over so the other wing faces you.',
+                title: 'Turn over',
+                text: 'Flip the glider over to fold the opposite wing.',
                 ops: [flip(150)]
             },
             {
                 title: 'Fold down the second wing',
-                text: 'Fold this wing down to match. Open both wings out flat so they make a shallow V.',
+                text: 'Fold the second wing down to match and flare wings slightly.',
                 ops: [valley([150, 0], [150, 300], [120, 200], { only: 'b' })]
             }
         ]
     },
     {
         id: 'teller', level: 'intermediate', name: 'Fortune Teller',
-        blurb: 'Fold corners to the middle twice, add creases, and make a classic game.',
+        blurb: 'Two rounds of corner folds plus cross creases create a classic game.',
         paper: 'One 15 cm square, coloured side up', time: '6 min',
         front: '#a855f7', back: '#f3e8ff', edge: '#6b21a8',
         shape: SQUARE, view: [-20, -20, 240, 240],
-        finish: 'Write colours on the outside, numbers inside and a fortune under each flap.',
+        finish: 'Add numbers, colours, and fortunes inside each flap.',
         steps: [
             {
-                title: 'Fold all four corners to the centre',
-                text: 'Fold each corner of the square in to the centre point, one at a time. You will end with a smaller diamond.',
+                title: 'Fold four corners to centre',
+                text: 'Bring all four corners into the centre of the square.',
                 ops: blintzOf(0, 200),
                 dots: [[100, 100]]
             },
             {
-                title: 'Turn the paper over',
-                text: 'Flip the paper over so the folded flaps face down.',
+                title: 'Turn over',
+                text: 'Flip the diamond over so the folded flaps face down.',
                 ops: [flip(100)]
             },
             {
-                title: 'Fold the corners to the centre again',
-                text: 'Fold the four corners to the centre once more. You will end with a small square.',
+                title: 'Fold corners to centre again',
+                text: 'Fold the four corners to the centre once more.',
                 ops: diamondBlintz(50, 150),
                 dots: [[100, 100]]
             },
             {
-                title: 'Crease both ways',
-                text: 'Fold the square in half one way, unfold, then fold it the other way and unfold. The creases show where to pinch.',
+                title: 'Crease horizontally and vertically',
+                text: 'Fold in half both ways and unfold to form soft hinge creases.',
                 ops: [
                     crease([0, 100], [200, 100], [100, 60]),
                     crease([100, 0], [100, 200], [60, 100])
@@ -532,30 +501,27 @@ const MODELS = [
             },
             {
                 title: 'Turn over once more',
-                text: 'Flip the square over. You can now see four flaps with pockets under them.',
+                text: 'Flip the square over to reveal the four corner flaps.',
                 ops: [flip(100)]
             },
             {
-                title: 'Pinch to open',
-                text: 'Slide your thumbs and index fingers under the four flaps and squeeze them together. Open and close it to play.',
+                title: 'Ready to pinch',
+                text: 'Slide fingers under the four flaps and press inward to open.',
                 ops: []
             }
         ]
     },
-
-    /* ------------------------------ EXPERT ------------------------------ */
     {
         id: 'swan', level: 'expert', name: 'Swan',
-        blurb: 'A kite base, a fold in half and two reverse folds make a graceful neck and head.',
+        blurb: 'A kite base folded in half with angled neck and head folds.',
         paper: 'One 15 cm square, white side up', time: '10 min',
         front: '#f8fafc', back: '#38bdf8', edge: '#0c4a6e',
         shape: DIAMOND, view: [-20, -20, 240, 240],
-        finish: 'Press the neck gently so it stands. Shape the wings by pulling them slightly away from the body.',
+        finish: 'Lift the neck gently and spread the wings slightly.',
         steps: [
             {
-                title: 'Fold the kite base',
-                text: 'With the paper as a diamond, fold the lower-left and lower-right edges in to the centre line. The crease starts at the bottom corner on each side.',
-                tip: 'Both edges should land exactly on the dotted centre line.',
+                title: 'Fold kite base',
+                text: 'Fold the lower-left and lower-right edges in to the vertical centre line.',
                 ops: [
                     valley([100, 200], [23.46, 15.22], [20, 100]),
                     valley([100, 200], [176.54, 15.22], [180, 100])
@@ -563,50 +529,50 @@ const MODELS = [
                 refs: [[[100, 0], [100, 200]]]
             },
             {
-                title: 'Fold the kite in half',
-                text: 'Fold the kite in half along the centre line, tucking the left half behind. The pointed end is the neck.',
+                title: 'Mountain-fold in half',
+                text: 'Fold the kite in half away from you along the centre line.',
                 ops: [mountain([100, 0], [100, 200], [60, 100], { mark: 'b' })]
             },
             {
-                title: 'Fold up the neck',
-                text: 'Fold the long point up and out to the left along the dashed line. Open the layers slightly and push the point inside, so the crease sits between them.',
-                tip: 'This is an inside reverse fold. Crease it first, then open the paper and tuck the point in.',
+                title: 'Raise the neck',
+                text: 'Fold the long point upward along the dashed line to form the neck.',
+                tip: 'Crease firmly first, then tuck between the layers if desired.',
                 ops: [valley([100, 135], [131.1, 125], [110, 180])]
             },
             {
-                title: 'Fold the head',
-                text: 'Make a small second reverse fold near the tip to bend the head forward.',
+                title: 'Bend the head',
+                text: 'Fold the tip forward along the dashed line to shape the head.',
                 ops: [valley([68, 100], [92, 78], [64, 84])]
             },
             {
                 title: 'Shape the swan',
-                text: 'Hold the body and lift the neck so it stands tall. Pull the wings slightly apart so the swan sits on its own.',
+                text: 'Gently open the body layers slightly so the swan stands.',
                 ops: []
             }
         ]
     },
     {
         id: 'lily', level: 'expert', name: 'Water Lily',
-        blurb: 'Repeated corner folds build a dense, layered base, then petals open outwards.',
+        blurb: 'Three rounds of corner folds create a layered petal base.',
         paper: 'One 15 cm square, coloured side up', time: '10 min',
         front: '#ec4899', back: '#fce7f3', edge: '#831843',
         shape: SQUARE, view: [-20, -20, 240, 240],
-        finish: 'Press the base from underneath so the petals curl up and the lily opens.',
+        finish: 'Pull the hidden corner flaps upward to bloom the petals.',
         steps: [
             {
                 title: 'First corner fold',
-                text: 'Fold all four corners of the square into the centre. Press each crease sharply.',
+                text: 'Fold all four corners into the centre of the square.',
                 ops: blintzOf(0, 200),
                 dots: [[100, 100]]
             },
             {
                 title: 'Turn over',
-                text: 'Flip the diamond over so the flaps face down.',
+                text: 'Flip the paper over so the flaps face down.',
                 ops: [flip(100)]
             },
             {
                 title: 'Second corner fold',
-                text: 'Fold the four corners to the centre again. The paper becomes a small square.',
+                text: 'Fold the four corners to the centre again.',
                 ops: diamondBlintz(50, 150),
                 dots: [[100, 100]]
             },
@@ -617,29 +583,28 @@ const MODELS = [
             },
             {
                 title: 'Third corner fold',
-                text: 'Fold the corners of the small square in once more. The layers are thick, so crease firmly.',
-                tip: 'Press each fold with a fingernail or a bone folder.',
+                text: 'Fold the four corners in once more and press creases crisply.',
                 ops: blintzOf(50, 150),
                 dots: [[100, 100]]
             },
             {
-                title: 'Open the petals',
-                text: 'Flip the base over. Hold the centre and gently pull up the flaps hidden under each corner. They form the petals.',
+                title: 'Open petals',
+                text: 'Flip over and gently lift the tucked flaps outward to form petals.',
                 ops: []
             }
         ]
     },
     {
         id: 'fish', level: 'expert', name: 'Tropical Fish',
-        blurb: 'A kite base, shaped fins and a pleated tail give this fish its character.',
+        blurb: 'A sideways kite base with angled fins, tail flick, and rounded head.',
         paper: 'One 15 cm square, coloured side up', time: '8 min',
         front: '#14b8a6', back: '#ccfbf1', edge: '#115e59',
         shape: DIAMOND, view: [-20, -20, 240, 240],
-        finish: 'Draw an eye on the head and bend the tail pleat so the fish looks like it is swimming.',
+        finish: 'Draw an eye near the rounded head and angle the tail.',
         steps: [
             {
-                title: 'Fold the kite base',
-                text: 'With the diamond pointing left and right, fold the right-hand edges in to the horizontal centre line. The crease starts at the right-hand corner.',
+                title: 'Fold sideways kite base',
+                text: 'Fold the right-hand edges in to the horizontal centre line.',
                 ops: [
                     valley([200, 100], [15.2, 23.5], [100, 20]),
                     valley([200, 100], [15.2, 176.5], [100, 180])
@@ -648,26 +613,25 @@ const MODELS = [
             },
             {
                 title: 'Fold the fins',
-                text: 'Fold the top and bottom points down and in along the dashed lines to make small fins.',
+                text: 'Fold the top and bottom points inward along the dashed lines.',
                 ops: [
                     valley([30, 70], [100, 58.6], [58, 50]),
                     valley([30, 130], [100, 141.4], [58, 150])
                 ]
             },
             {
-                title: 'Bend the tail',
-                text: 'Fold the narrow right-hand tip down at an angle along the dashed line. The tail now flicks sideways, as if the fish is swimming.',
-                tip: 'A steeper angle gives a bigger flick.',
+                title: 'Angle the tail',
+                text: 'Fold the narrow right tip down along the dashed line.',
                 ops: [valley([170, 100], [190, 120], [195, 90])]
             },
             {
                 title: 'Round the head',
-                text: 'Fold the left tip in a little to round the fish\'s head.',
+                text: 'Fold the left tip in slightly to soften the nose.',
                 ops: [valley([22, 0], [22, 200], [5, 100])]
             },
             {
                 title: 'Turn over and decorate',
-                text: 'Flip the fish over. Draw an eye and scales to finish.',
+                text: 'Flip over and add eye and scale details.',
                 ops: [flip(100)]
             }
         ]
@@ -681,7 +645,7 @@ MODELS.forEach(buildModel);
 /* ==========================================================================
    3. RENDERER
    ========================================================================== */
-const f2 = (n) => n.toFixed(2);
+const f2 = (n) => Number(n).toFixed(2);
 const pts2str = (pts) => pts.map((p) => f2(p[0]) + ',' + f2(p[1])).join(' ');
 const VALLEY_COLOR = '#dc2626';
 const MOUNTAIN_COLOR = '#2563eb';
@@ -702,21 +666,22 @@ function polyToSVG(p, model) {
 
 const drawPolys = (model, polys) => polys.map((p) => polyToSVG(p, model)).join('');
 
-const SVG_DEFS = `
-<defs>
-    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
-        <feDropShadow dx="0" dy="3" stdDeviation="3.5" flood-color="#000" flood-opacity=".28"/>
-    </filter>
-    <marker id="arrow-valley" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-        <path d="M0,0 L10,5 L0,10 z" fill="${VALLEY_COLOR}"/>
-    </marker>
-    <marker id="arrow-mountain" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-        <path d="M0,0 L10,5 L0,10 z" fill="${MOUNTAIN_COLOR}"/>
-    </marker>
-</defs>`;
+function makeDefs(uid) {
+    return `
+    <defs>
+        <filter id="shadow-${uid}" x="-20%" y="-20%" width="140%" height="150%">
+            <feDropShadow dx="0" dy="3" stdDeviation="3.5" flood-color="#000" flood-opacity=".24"/>
+        </filter>
+        <marker id="arrow-valley-${uid}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="${VALLEY_COLOR}"/>
+        </marker>
+        <marker id="arrow-mountain-${uid}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="${MOUNTAIN_COLOR}"/>
+        </marker>
+    </defs>`;
+}
 
-/** Dashed crease, curved arrow and reference marks shown at the start of a step. */
-function guidesSVG(step, sd, view) {
+function guidesSVG(step, sd, view, uid) {
     let s = '';
     (step.refs || []).forEach((r) => {
         s += `<line x1="${r[0][0]}" y1="${r[0][1]}" x2="${r[1][0]}" y2="${r[1][1]}" stroke="#475569" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round" opacity=".8"/>`;
@@ -727,7 +692,7 @@ function guidesSVG(step, sd, view) {
     sd.guides.forEach((g) => {
         if (g.type === 'flip') {
             const y = view[1] + 16, x0 = g.axis - 46, x1 = g.axis + 46;
-            s += `<path d="M${x0},${y + 14} Q${g.axis},${y - 18} ${x1},${y + 14}" fill="none" stroke="${MOUNTAIN_COLOR}" stroke-width="3.5" stroke-linecap="round" marker-end="url(#arrow-mountain)"/>`;
+            s += `<path d="M${x0},${y + 14} Q${g.axis},${y - 18} ${x1},${y + 14}" fill="none" stroke="${MOUNTAIN_COLOR}" stroke-width="3.5" stroke-linecap="round" marker-end="url(#arrow-mountain-${uid})"/>`;
             s += `<line x1="${g.axis}" y1="${view[1] + 34}" x2="${g.axis}" y2="${view[1] + view[3] - 8}" stroke="${MOUNTAIN_COLOR}" stroke-width="1.5" stroke-dasharray="3 6" opacity=".5"/>`;
             return;
         }
@@ -741,26 +706,23 @@ function guidesSVG(step, sd, view) {
             const my = (g.c1[1] + g.c2[1]) / 2 + g.d[1] * len * 0.3;
             const sx = g.c1[0] + dx * 0.12, sy = g.c1[1] + dy * 0.12;
             const ex = g.c2[0] - dx * 0.12, ey = g.c2[1] - dy * 0.12;
-            s += `<path d="M${f2(sx)},${f2(sy)} Q${f2(mx)},${f2(my)} ${f2(ex)},${f2(ey)}" fill="none" stroke="${col}" stroke-width="3.2" stroke-linecap="round" marker-end="url(#arrow-${g.kind})"${g.unfold ? ' stroke-dasharray="1 7"' : ''}/>`;
+            s += `<path d="M${f2(sx)},${f2(sy)} Q${f2(mx)},${f2(my)} ${f2(ex)},${f2(ey)}" fill="none" stroke="${col}" stroke-width="3.2" stroke-linecap="round" marker-end="url(#arrow-${g.kind}-${uid})"${g.unfold ? ' stroke-dasharray="1 7"' : ''}/>`;
         }
     });
     return s;
 }
 
-/**
- * Draw one step.  T = 0 shows the starting position with guide marks,
- * 0 < T < 1 is mid-fold, T = 1 is the finished step.
- */
 function renderStepSVG(model, si, T) {
     const step = model.steps[si];
     const sd = model.stepData[si];
     const n = sd.ops.length;
+    const uid = `${model.id}-${si}`;
     let body, guides = '';
     if (n === 0 || T >= 0.9995) {
         body = drawPolys(model, sd.after.polys);
     } else if (T <= 0.0005) {
         body = drawPolys(model, sd.before.polys);
-        guides = guidesSVG(step, sd, model.view);
+        guides = guidesSVG(step, sd, model.view, uid);
     } else {
         const i = Math.min(n - 1, Math.floor(T * n));
         const t = T * n - i;
@@ -770,17 +732,15 @@ function renderStepSVG(model, si, T) {
         else if (o.op.type === 'flip') polys = animateFlip(o.before, o.op.axis, t);
         body = drawPolys(model, polys);
     }
-    return `<svg viewBox="${model.view.join(' ')}" role="img" aria-label="${model.name}, step ${si + 1}: ${step.title}">${SVG_DEFS}<g filter="url(#shadow)">${body}</g>${guides}</svg>`;
+    return `<svg viewBox="${model.view.join(' ')}" role="img" aria-label="${model.name}, step ${si + 1}: ${step.title}">${makeDefs(uid)}<g filter="url(#shadow-${uid})">${body}</g>${guides}</svg>`;
 }
 
-/** Small static picture (no shadow or guides) for thumbnails. */
 function renderThumbSVG(model, polys) {
     return `<svg viewBox="${model.view.join(' ')}" aria-hidden="true">${drawPolys(model, polys)}</svg>`;
 }
 
 const finalPolys = (model) => model.stepData[model.stepData.length - 1].after.polys;
 
-/** Small legend sample lines for the fold-type chips. */
 function legendLine(kind) {
     if (kind === 'valley') return `<svg width="38" height="10" aria-hidden="true"><line x1="2" y1="5" x2="36" y2="5" stroke="${VALLEY_COLOR}" stroke-width="3" stroke-dasharray="7 5" stroke-linecap="round"/></svg>`;
     if (kind === 'mountain') return `<svg width="38" height="10" aria-hidden="true"><line x1="2" y1="5" x2="36" y2="5" stroke="${MOUNTAIN_COLOR}" stroke-width="3" stroke-dasharray="12 4 2 4" stroke-linecap="round"/></svg>`;
@@ -808,78 +768,129 @@ function chipsFor(step) {
 }
 
 /* ==========================================================================
-   4. UI
+   4. UI & STATE NAVIGATION
    ========================================================================== */
 const app = document.getElementById('app');
-let G = null; // guide state: { model, step, T, playing, raf, done }
+let currentView = { mode: 'levels' };
+let G = null;
 
 function setActiveNav(levelId) {
-    document.querySelectorAll('.topnav a').forEach((a) => a.classList.toggle('active', a.dataset.level === levelId));
+    document.querySelectorAll('.topnav button.nav-pill').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.level === levelId);
+    });
 }
 
-function modelsOf(levelId) { return MODELS.filter((m) => m.level === levelId); }
+function modelsOf(levelId) {
+    return MODELS.filter((m) => m.level === levelId);
+}
 
-/* ---------- Screen 1: pick a level ---------- */
 function showLevels() {
     stopPlay();
+    currentView = { mode: 'levels' };
     setActiveNav(null);
-    document.title = 'Foldology Guide - Step-by-Step Origami';
+    document.title = 'Foldology Studio — Interactive 2D Origami Guide';
     app.innerHTML = `
-        <h1 class="page-title">Pick your level</h1>
-        <p class="page-sub">Three levels, three folds each. Every fold is a step-by-step diagram you can play, pause and scrub, so you can copy it with real paper.</p>
+        <div class="hero-banner">
+            <div>
+                <h1 class="page-title">Pick your folding level</h1>
+                <p class="page-sub">Interactive 2D origami steps you can play, pause, scrub, and jump through at your own pace.</p>
+            </div>
+            <button type="button" class="btn primary" id="browseAllBtn">Browse all 9 folds &rarr;</button>
+        </div>
         <div class="grid-3">
             ${LEVELS.map((l) => {
                 const ms = modelsOf(l.id);
                 return `
-                <a class="card" href="#/level/${l.id}" style="--accent:${l.color}">
+                <button type="button" class="card" data-open-level="${l.id}" style="--accent:${l.color}">
                     <span class="pill">${l.name}</span>
                     <h2>${l.name} folds</h2>
                     <p>${l.blurb}</p>
                     <div class="thumb-row">${ms.map((m) => `<div class="mini">${renderThumbSVG(m, finalPolys(m))}</div>`).join('')}</div>
                     <div class="meta"><span>${ms.length} folds</span><span>${l.range}</span></div>
                     <span class="cta">See the folds &rarr;</span>
-                </a>`;
+                </button>`;
             }).join('')}
         </div>`;
-    app.focus({ preventScroll: true });
+
+    document.getElementById('browseAllBtn').addEventListener('click', showAllFolds);
+    app.querySelectorAll('[data-open-level]').forEach((card) => {
+        card.addEventListener('click', () => showModels(card.dataset.openLevel));
+    });
 }
 
-/* ---------- Screen 2: pick a fold ---------- */
-function showModels(levelId) {
+function showAllFolds() {
     stopPlay();
-    const level = LEVEL_BY_ID[levelId];
-    setActiveNav(levelId);
-    document.title = `${level.name} folds - Foldology Guide`;
+    currentView = { mode: 'all' };
+    setActiveNav('all');
+    document.title = 'All Folds — Foldology Studio';
     app.innerHTML = `
-        <a class="crumb" href="#/">&larr; All levels</a>
-        <h1 class="page-title">${level.name} folds</h1>
-        <p class="page-sub">${level.blurb}</p>
+        <button type="button" class="crumb" id="backToLevels">&larr; All levels</button>
+        <h1 class="page-title">All 9 folds</h1>
+        <p class="page-sub">Choose any origami model below to open the interactive step-by-step folding studio.</p>
         <div class="grid-3">
-            ${modelsOf(levelId).map((m) => `
-                <a class="card" href="#/fold/${m.id}/1" style="--accent:${level.color}">
+            ${MODELS.map((m) => {
+                const level = LEVEL_BY_ID[m.level];
+                return `
+                <button type="button" class="card" data-open-fold="${m.id}" style="--accent:${level.color}">
+                    <span class="pill">${level.name}</span>
                     <div class="mini big">${renderThumbSVG(m, finalPolys(m))}</div>
                     <h3>${m.name}</h3>
                     <p>${m.blurb}</p>
                     <div class="meta"><span>${m.steps.length} steps</span><span>${m.time}</span></div>
                     <span class="cta">Start folding &rarr;</span>
-                </a>`).join('')}
+                </button>`;
+            }).join('')}
         </div>`;
-    app.focus({ preventScroll: true });
+
+    document.getElementById('backToLevels').addEventListener('click', showLevels);
+    app.querySelectorAll('[data-open-fold]').forEach((card) => {
+        card.addEventListener('click', () => showGuide(card.dataset.openFold, 0));
+    });
 }
 
-/* ---------- Screen 3: the step-by-step guide ---------- */
-function showGuide(id, step) {
+function showModels(levelId) {
+    stopPlay();
+    const level = LEVEL_BY_ID[levelId];
+    if (!level) { showLevels(); return; }
+    currentView = { mode: 'level', levelId };
+    setActiveNav(levelId);
+    document.title = `${level.name} Folds — Foldology Studio`;
+    app.innerHTML = `
+        <button type="button" class="crumb" id="backToLevels">&larr; All levels</button>
+        <h1 class="page-title">${level.name} folds</h1>
+        <p class="page-sub">${level.blurb}</p>
+        <div class="grid-3">
+            ${modelsOf(levelId).map((m) => `
+                <button type="button" class="card" data-open-fold="${m.id}" style="--accent:${level.color}">
+                    <div class="mini big">${renderThumbSVG(m, finalPolys(m))}</div>
+                    <h3>${m.name}</h3>
+                    <p>${m.blurb}</p>
+                    <div class="meta"><span>${m.steps.length} steps</span><span>${m.time}</span></div>
+                    <span class="cta">Start folding &rarr;</span>
+                </button>`).join('')}
+        </div>`;
+
+    document.getElementById('backToLevels').addEventListener('click', showLevels);
+    app.querySelectorAll('[data-open-fold]').forEach((card) => {
+        card.addEventListener('click', () => showGuide(card.dataset.openFold, 0));
+    });
+}
+
+function showGuide(id, stepIdx) {
     stopPlay();
     const model = MODEL_BY_ID[id];
+    if (!model) { showLevels(); return; }
     const level = LEVEL_BY_ID[model.level];
+    currentView = { mode: 'guide', id };
     setActiveNav(model.level);
-    document.title = `${model.name} - Foldology Guide`;
-    G = { model, level, step: Math.max(0, Math.min(step, model.steps.length - 1)), T: 0, playing: false, raf: 0, done: false };
+    document.title = `${model.name} — Foldology Studio`;
+    const clampedStep = Math.max(0, Math.min(Number(stepIdx) || 0, model.steps.length - 1));
+    G = { model, level, step: clampedStep, T: 0, playing: false, raf: 0, done: false };
 
     app.innerHTML = `
         <section class="guide" style="--accent:${level.color}">
             <div class="guide-top">
-                <a class="crumb" href="#/level/${level.id}">&larr; ${level.name} folds</a>
+                <button type="button" class="crumb" id="backToLevel">&larr; ${level.name} folds</button>
                 <div class="progress" role="progressbar" aria-label="Progress through the fold" aria-valuemin="0" aria-valuemax="100"><div id="bar"></div></div>
             </div>
             <div class="guide-grid">
@@ -898,24 +909,35 @@ function showGuide(id, step) {
             </div>
         </section>`;
 
+    document.getElementById('backToLevel').addEventListener('click', () => showModels(level.id));
     document.getElementById('playBtn').addEventListener('click', togglePlay);
-    document.getElementById('resetBtn').addEventListener('click', () => { stopPlay(); G.T = 0; updateGuide(); });
-    document.getElementById('scrub').addEventListener('input', (e) => { stopPlay(); G.T = e.target.value / 100; drawStage(); });
+    document.getElementById('resetBtn').addEventListener('click', () => {
+        stopPlay();
+        G.done = false;
+        G.T = 0;
+        updateGuide();
+    });
+    document.getElementById('scrub').addEventListener('input', (e) => {
+        stopPlay();
+        G.done = false;
+        G.T = Number(e.target.value) / 100;
+        drawStage();
+    });
     updateGuide();
-    app.focus({ preventScroll: true });
 }
 
 function goStep(i) {
+    if (!G) return;
     stopPlay();
     const n = G.model.steps.length;
     G.done = false;
     G.step = Math.max(0, Math.min(i, n - 1));
     G.T = 0;
-    history.replaceState(null, '', `#/fold/${G.model.id}/${G.step + 1}`);
     updateGuide();
 }
 
 function finishGuide() {
+    if (!G) return;
     stopPlay();
     G.done = true;
     G.step = G.model.steps.length - 1;
@@ -923,34 +945,42 @@ function finishGuide() {
     updateGuide();
 }
 
-/** Redraw just the picture and slider (cheap, used while animating). */
 function drawStage() {
     const stage = document.getElementById('stage');
     if (!stage || !G) return;
     stage.innerHTML = renderStepSVG(G.model, G.step, G.T);
     const pct = Math.round(G.T * 100);
     const scrub = document.getElementById('scrub');
-    if (scrub) scrub.value = pct;
+    if (scrub) scrub.value = String(pct);
     const label = document.getElementById('pct');
     if (label) label.textContent = pct + '%';
 }
 
-/** Redraw everything for the current step. */
 function updateGuide() {
+    if (!G) return;
     const { model, level, step, done } = G;
     const s = model.steps[step];
     const n = model.steps.length;
     const hasOps = s.ops.length > 0;
 
     drawStage();
-    document.getElementById('scrub').disabled = !hasOps;
-    document.getElementById('playBtn').disabled = !hasOps;
-    document.getElementById('playBtn').innerHTML = '&#9654; Play fold';
-    document.getElementById('resetBtn').disabled = !hasOps;
-    document.getElementById('bar').style.width = ((done ? n : step) / n * 100) + '%';
-    document.querySelector('.progress').setAttribute('aria-valuenow', Math.round((done ? n : step) / n * 100));
+    const scrub = document.getElementById('scrub');
+    const playBtn = document.getElementById('playBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const bar = document.getElementById('bar');
+    const prog = document.querySelector('.progress');
 
-    // Step thumbnails: the paper at the start, then the result of each step.
+    if (scrub) scrub.disabled = !hasOps;
+    if (playBtn) {
+        playBtn.disabled = !hasOps;
+        playBtn.innerHTML = '&#9654; Play fold';
+    }
+    if (resetBtn) resetBtn.disabled = !hasOps;
+
+    const pctDone = Math.round(((done ? n : step) / n) * 100);
+    if (bar) bar.style.width = pctDone + '%';
+    if (prog) prog.setAttribute('aria-valuenow', String(pctDone));
+
     const startThumb = `
         <button class="thumb ${step === 0 && !done ? 'active' : ''}" type="button" data-i="0" aria-label="Go to step 1">
             <div class="mini">${renderThumbSVG(model, model.stepData[0].before.polys)}</div><span>Start</span>
@@ -960,16 +990,18 @@ function updateGuide() {
             <div class="mini">${renderThumbSVG(model, model.stepData[i].after.polys)}</div><span>${i + 1}</span>
         </button>`).join('');
     const thumbs = document.getElementById('thumbs');
-    thumbs.innerHTML = startThumb + resultThumbs;
-    thumbs.querySelectorAll('.thumb').forEach((b) => b.addEventListener('click', () => {
-        const i = parseInt(b.dataset.i, 10);
-        // "Start" (0) goes to step 1; thumbnail k shows the result of step k, so open the next step.
-        if (i >= n) finishGuide(); else goStep(i);
-    }));
-    const active = thumbs.querySelector('.thumb.active');
-    if (active) active.scrollIntoView({ block: 'nearest', inline: 'center' });
+    if (thumbs) {
+        thumbs.innerHTML = startThumb + resultThumbs;
+        thumbs.querySelectorAll('.thumb').forEach((b) => b.addEventListener('click', () => {
+            const i = parseInt(b.dataset.i, 10);
+            if (i >= n) finishGuide(); else goStep(i);
+        }));
+        const active = thumbs.querySelector('.thumb.active');
+        if (active) active.scrollIntoView({ block: 'nearest', inline: 'center' });
+    }
 
     const panel = document.getElementById('panel');
+    if (!panel) return;
     const head = `
         <div class="head">
             <span class="pill">${level.name}</span>
@@ -986,10 +1018,11 @@ function updateGuide() {
                 <p>${model.finish}</p>
                 <div class="nav">
                     <button class="btn" id="againBtn" type="button">Start over</button>
-                    <a class="btn primary" href="#/level/${level.id}" style="text-align:center;text-decoration:none">More folds</a>
+                    <button class="btn primary" id="moreFoldsBtn" type="button">More folds</button>
                 </div>
             </div>`;
         document.getElementById('againBtn').addEventListener('click', () => goStep(0));
+        document.getElementById('moreFoldsBtn').addEventListener('click', () => showModels(level.id));
         return;
     }
 
@@ -1008,7 +1041,6 @@ function updateGuide() {
     document.getElementById('nextBtn').addEventListener('click', () => (step === n - 1 ? finishGuide() : goStep(step + 1)));
 }
 
-/* ---------- Animation ---------- */
 function stopPlay() {
     if (!G) return;
     G.playing = false;
@@ -1019,6 +1051,7 @@ function stopPlay() {
 }
 
 function togglePlay() {
+    if (!G) return;
     if (G.playing) { stopPlay(); return; }
     const n = Math.max(1, G.model.steps[G.step].ops.length);
     const duration = 1500 * Math.pow(n, 0.7);
@@ -1026,10 +1059,11 @@ function togglePlay() {
     const from = G.T;
     const start = performance.now();
     G.playing = true;
-    document.getElementById('playBtn').innerHTML = '&#10074;&#10074; Pause';
+    const btn = document.getElementById('playBtn');
+    if (btn) btn.innerHTML = '&#10074;&#10074; Pause';
     const tick = (now) => {
         if (!G || !G.playing) return;
-        G.T = Math.min(1, from + (now - start) / duration * (1 - from));
+        G.T = Math.min(1, from + ((now - start) / duration) * (1 - from));
         drawStage();
         if (G.T >= 1) { stopPlay(); return; }
         G.raf = requestAnimationFrame(tick);
@@ -1037,19 +1071,26 @@ function togglePlay() {
     G.raf = requestAnimationFrame(tick);
 }
 
-/* ---------- Routing & keyboard ---------- */
-function route() {
-    const parts = location.hash.replace(/^#\/?/, '').split('/');
-    if (parts[0] === 'level' && LEVEL_BY_ID[parts[1]]) showModels(parts[1]);
-    else if (parts[0] === 'fold' && MODEL_BY_ID[parts[1]]) showGuide(parts[1], (parseInt(parts[2], 10) || 1) - 1);
-    else showLevels();
-    window.scrollTo(0, 0);
-}
+/* ==========================================================================
+   5. EVENT BINDING & INITIALIZATION
+   ========================================================================== */
+document.getElementById('brandHome').addEventListener('click', (e) => {
+    e.preventDefault();
+    showLevels();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+});
 
-window.addEventListener('hashchange', route);
+document.querySelectorAll('.topnav button.nav-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+        const lvl = btn.dataset.level;
+        if (lvl === 'all') showAllFolds();
+        else showModels(lvl);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+});
 
 document.addEventListener('keydown', (e) => {
-    if (!document.querySelector('.guide') || !G || e.target.tagName === 'INPUT') return;
+    if (currentView.mode !== 'guide' || !G || e.target.tagName === 'INPUT') return;
     if (e.key === 'ArrowRight') {
         e.preventDefault();
         if (G.done) return;
@@ -1063,4 +1104,4 @@ document.addEventListener('keydown', (e) => {
     }
 });
 
-route();
+showLevels();
