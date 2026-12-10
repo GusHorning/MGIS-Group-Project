@@ -1,38 +1,616 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="h-full bg-[#FAF8F5] text-stone-800">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Foldology Guide - Step-by-Step Origami</title>
-    <meta name="description" content="Nine origami folds across three levels, each with an animated step-by-step diagram.">
-    <link rel="stylesheet" href="style.css">
+    <title>Foldology Studio — Precision Origami Instruction &amp; Crease Atelier</title>
+    
+    <!-- External Libraries & Fonts -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --paper-bg: #FAF8F5;
+            --paper-card: #FFFFFF;
+            --paper-warm: #F3EFEA;
+            --ink-primary: #1C1917;
+            --ink-secondary: #57534E;
+            --vermilion: #E04F33;
+            --indigo-dye: #2B4C7E;
+            --matcha: #4A7C59;
+            --gold-leaf: #C8963E;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: var(--paper-bg);
+            color: var(--ink-primary);
+            /* Subtle Japanese Washi Paper Fiber & Cutting-Mat Grid */
+            background-image: 
+                radial-gradient(rgba(168, 162, 158, 0.16) 1px, transparent 0),
+                linear-gradient(to right, rgba(214, 211, 209, 0.28) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(214, 211, 209, 0.28) 1px, transparent 1px);
+            background-size: 24px 24px, 48px 48px, 48px 48px;
+        }
+
+        .serif-title {
+            font-family: 'Cormorant Garamond', Georgia, serif;
+        }
+
+        /* Origami Folded Paper Card Shadow & Folded Corner Effect */
+        .origami-card {
+            background: #FFFFFF;
+            border: 1px solid #E7E5E4;
+            box-shadow: 0 4px 20px -2px rgba(28, 25, 23, 0.05), 0 1px 3px rgba(28, 25, 23, 0.03);
+            position: relative;
+            transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .origami-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 14px 28px -6px rgba(28, 25, 23, 0.09), 0 4px 10px -2px rgba(28, 25, 23, 0.04);
+            border-color: #D6D3D1;
+        }
+
+        /* Dog-ear folded corner detail */
+        .folded-corner::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 0;
+            height: 0;
+            border-style: solid;
+            border-width: 0 22px 22px 0;
+            border-color: transparent #FAF8F5 transparent transparent;
+            box-shadow: -2px 2px 4px rgba(0,0,0,0.06);
+            border-bottom-left-radius: 4px;
+            pointer-events: none;
+        }
+
+        /* Blueprint cutting mat surface */
+        .cutting-mat {
+            background-color: #F4F0E8;
+            background-image:
+                linear-gradient(to right, rgba(168, 162, 158, 0.18) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(168, 162, 158, 0.18) 1px, transparent 1px),
+                linear-gradient(to right, rgba(168, 162, 158, 0.35) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(168, 162, 158, 0.35) 1px, transparent 1px);
+            background-size: 20px 20px, 20px 20px, 100px 100px, 100px 100px;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #F5F2EB;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #D6D3D1;
+            border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #A8A29E;
+        }
+
+        @keyframes floatPaper {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-6px) rotate(1deg); }
+        }
+        .animate-float-paper {
+            animation: floatPaper 5s ease-in-out infinite;
+        }
+
+        @keyframes pulseArrow {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.72; transform: scale(0.97); }
+        }
+        .fold-arrow-pulse {
+            transform-origin: center;
+            animation: pulseArrow 2.2s ease-in-out infinite;
+        }
+    </style>
 </head>
-<body>
+<body class="h-full overflow-hidden flex flex-col select-none">
 
-    <header class="topbar">
-        <a href="#/" class="brand" aria-label="Foldology home">
-            <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
-                <polygon points="20,3 37,20 20,37 3,20" fill="var(--brand)"/>
-                <polygon points="20,3 37,20 20,20" fill="rgba(255,255,255,.35)"/>
-                <polygon points="3,20 20,20 20,37" fill="rgba(0,0,0,.18)"/>
-            </svg>
-            <span class="brand-text">Foldology <small>Step-by-step origami</small></span>
-        </a>
-        <nav class="topnav" aria-label="Levels">
-            <a href="#/level/beginner" data-level="beginner">Beginner</a>
-            <a href="#/level/intermediate" data-level="intermediate">Intermediate</a>
-            <a href="#/level/expert" data-level="expert">Expert</a>
-        </nav>
-    </header>
+    <!-- Screen Controller Container -->
+    <div id="appContainer" class="h-full flex flex-col overflow-hidden relative">
 
-    <!-- Every screen (levels, folds, guide) is rendered into this container by script.js -->
-    <main id="app" tabindex="-1"></main>
+        <!-- GLOBAL HEADER -->
+        <header class="h-16 border-b border-stone-200/90 bg-white/90 backdrop-blur-md px-4 sm:px-8 flex items-center justify-between z-20 shrink-0">
+            <div class="flex items-center space-x-3.5 cursor-pointer group" onclick="navigateToScreen('screen-welcome')">
+                <!-- Origami Geometric Fold Emblem -->
+                <div class="w-10 h-10 rounded-xl bg-[#E04F33] flex items-center justify-center text-white shadow-sm group-hover:scale-105 transition-transform">
+                    <svg viewBox="0 0 32 32" class="w-6 h-6 fill-none stroke-current stroke-2">
+                        <polygon points="16,3 29,16 16,29 3,16" fill="rgba(255,255,255,0.2)"/>
+                        <line x1="16" y1="3" x2="16" y2="29" stroke-dasharray="2 2"/>
+                        <polyline points="3,16 16,12 29,16"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="serif-title font-bold text-2xl tracking-tight text-stone-900 leading-none">
+                            Foldology
+                        </h1>
+                        <span class="text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-stone-100 text-[#E04F33] border border-stone-200">
+                            Atelier
+                        </span>
+                    </div>
+                    <p class="text-[11px] text-stone-500 font-medium tracking-wide">Precision Origami &amp; Crease Blueprints</p>
+                </div>
+            </div>
 
-    <footer class="footer">
-        <p>Tip: any square sheet works. Paper that is a different colour on each side makes the diagrams easiest to follow.</p>
-    </footer>
+            <nav class="flex items-center space-x-2 sm:space-x-3">
+                <button onclick="navigateToScreen('screen-choose')" class="px-3.5 py-2 text-xs font-semibold rounded-xl border border-stone-200 bg-white text-stone-700 hover:bg-stone-50 hover:border-stone-300 transition-all flex items-center gap-2 shadow-2xs">
+                    <i data-lucide="compass" class="w-4 h-4 text-[#E04F33]"></i>
+                    <span>All Models (13)</span>
+                </button>
+                <button onclick="navigateToScreen('screen-gallery')" class="px-3.5 py-2 text-xs font-semibold rounded-xl border border-stone-200 bg-white text-stone-700 hover:bg-stone-50 hover:border-stone-300 transition-all flex items-center gap-2 shadow-2xs">
+                    <i data-lucide="bookmark" class="w-4 h-4 text-[#2B4C7E]"></i>
+                    <span class="hidden sm:inline">My Collection</span>
+                </button>
+                <button id="toggleQuizBtn" class="px-3.5 py-2 text-xs font-semibold rounded-xl border border-stone-200 bg-stone-900 text-white hover:bg-stone-800 transition-all flex items-center gap-2 shadow-xs">
+                    <i data-lucide="sparkles" class="w-4 h-4 text-amber-300"></i>
+                    <span class="hidden sm:inline">Crease Quiz</span>
+                </button>
+            </nav>
+        </header>
 
-    <noscript><p class="noscript">This guide needs JavaScript to draw the fold diagrams.</p></noscript>
-    <script src="script.js"></script>
-</body>
-</html>
+        <!-- SCREEN 1: WELCOME PAGE -->
+        <div id="screen-welcome" class="screen-page flex-1 flex flex-col lg:flex-row items-center justify-center p-6 sm:p-12 gap-10 lg:gap-16 overflow-y-auto max-w-7xl mx-auto w-full">
+            <div class="max-w-xl space-y-6 text-center lg:text-left">
+                <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-stone-700 border border-stone-200 shadow-2xs">
+                    <span class="w-2 h-2 rounded-full bg-[#E04F33]"></span>
+                    13 Numbered Step-by-Step Guides &bull; Clear Fold Arrows &amp; Dotted Lines
+                </div>
+                <h2 class="serif-title text-5xl sm:text-6xl lg:text-7xl font-bold text-stone-900 leading-[1.05]">
+                    Fold With <span class="italic text-[#E04F33]">Clarity</span> &amp; Precision.
+                </h2>
+                <p class="text-stone-600 text-base sm:text-lg leading-relaxed">
+                    Follow crystal-clear, step-by-step architectural origami diagrams with directional fold arrows, mountain &amp; valley notation, and customizable washi paper colors.
+                </p>
+                <div class="flex flex-col sm:flex-row items-center gap-3.5 pt-2 justify-center lg:justify-start">
+                    <button onclick="navigateToScreen('screen-choose')" class="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-[#E04F33] hover:bg-[#c94127] text-white font-semibold text-sm shadow-md shadow-[#E04F33]/20 transition-all flex items-center justify-center gap-2.5">
+                        Browse 12 Origami Models <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </button>
+                    <button onclick="navigateToScreen('screen-difficulty')" class="w-full sm:w-auto px-7 py-3.5 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-stone-800 font-semibold text-sm transition-all flex items-center justify-center gap-2.5">
+                        Filter by Skill Tier <i data-lucide="layers" class="w-4 h-4 text-[#2B4C7E]"></i>
+                    </button>
+                </div>
+
+                <!-- Quick Feature Highlights -->
+                <div class="pt-4 grid grid-cols-3 gap-4 border-t border-stone-200/80 text-left">
+                    <div>
+                        <p class="text-xs font-bold text-stone-900">Directional Arrows</p>
+                        <p class="text-[11px] text-stone-500">Exact corner-to-corner paths</p>
+                    </div>
+                    <div>
+                        <p class="text-xs font-bold text-stone-900">Before &amp; After Views</p>
+                        <p class="text-[11px] text-stone-500">Verify each fold result</p>
+                    </div>
+                    <div>
+                        <p class="text-xs font-bold text-stone-900">Custom Washi Sheet</p>
+                        <p class="text-[11px] text-stone-500">Match your real paper color</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Decorative Washi Paper Showcase Card -->
+            <div class="w-full max-w-md aspect-square rounded-3xl origami-card folded-corner p-8 flex flex-col items-center justify-between relative overflow-hidden">
+                <div class="w-full flex items-center justify-between text-xs text-stone-400 font-medium">
+                    <span>WASHI SHEET 15 &times; 15 CM</span>
+                    <span class="px-2 py-0.5 rounded bg-[#FAF8F5] border border-stone-200 text-stone-600">ORIZURU / CRANE</span>
+                </div>
+
+                <!-- Clean Architectural Origami Crane SVG Illustration -->
+                <div class="my-auto animate-float-paper">
+                    <svg viewBox="0 0 240 200" class="w-64 h-52 drop-shadow-sm">
+                        <ellipse cx="120" cy="182" rx="68" ry="8" fill="rgba(28, 25, 23, 0.07)"/>
+                        <!-- Back Wing -->
+                        <polygon points="118,95 62,32 142,88" fill="#D97757" stroke="#1C1917" stroke-width="1.5" stroke-linejoin="round"/>
+                        <!-- Tail -->
+                        <polygon points="95,112 36,48 82,126" fill="#E04F33" stroke="#1C1917" stroke-width="1.5" stroke-linejoin="round"/>
+                        <!-- Body Base -->
+                        <polygon points="82,126 118,95 154,124 118,148" fill="#F26B50" stroke="#1C1917" stroke-width="1.5" stroke-linejoin="round"/>
+                        <!-- Neck & Head -->
+                        <polygon points="142,115 186,44 154,124" fill="#E04F33" stroke="#1C1917" stroke-width="1.5" stroke-linejoin="round"/>
+                        <polygon points="186,44 214,56 181,58" fill="#C93B20" stroke="#1C1917" stroke-width="1.5" stroke-linejoin="round"/>
+                        <!-- Front Wing -->
+                        <polygon points="102,112 132,38 148,116" fill="#FAF8F5" stroke="#1C1917" stroke-width="1.5" stroke-linejoin="round"/>
+                        <!-- Crease Fold Lines -->
+                        <line x1="118" y1="95" x2="118" y2="148" stroke="#1C1917" stroke-width="1" stroke-dasharray="3 3"/>
+                    </svg>
+                </div>
+
+                <div class="w-full flex items-center justify-between pt-4 border-t border-stone-100 text-xs">
+                    <div class="flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full bg-[#E04F33] inline-block"></span>
+                        <span class="text-stone-600 font-medium">6 Illustrated Steps</span>
+                    </div>
+                    <button type="button" onclick="launchModelById('crane')" class="text-[#E04F33] font-bold hover:underline flex items-center gap-1">
+                        Start Folding Crane <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- SCREEN 2: DIFFICULTY SELECTION -->
+        <div id="screen-difficulty" class="screen-page hidden flex-1 flex flex-col items-center justify-center p-6 max-w-5xl mx-auto w-full overflow-y-auto">
+            <div class="text-center space-y-2 mb-10">
+                <span class="text-xs font-bold uppercase tracking-widest text-[#E04F33]">Curated Curriculum</span>
+                <h2 class="serif-title text-4xl font-bold text-stone-900">Choose Your Skill Tier</h2>
+                <p class="text-stone-500 text-sm max-w-md mx-auto">Select an experience level to filter our 12 origami blueprints, or explore the entire library.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 w-full mb-8">
+                <!-- Beginner -->
+                <div onclick="selectDifficulty('Beginner')" class="origami-card folded-corner rounded-2xl p-7 cursor-pointer group flex flex-col justify-between">
+                    <div>
+                        <div class="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-[#4A7C59] mb-5 group-hover:bg-[#4A7C59] group-hover:text-white transition-colors">
+                            <i data-lucide="sprout" class="w-6 h-6"></i>
+                        </div>
+                        <h3 class="serif-title text-2xl font-bold text-stone-900 mb-2">Beginner</h3>
+                        <p class="text-xs text-stone-600 leading-relaxed">Clean valley and mountain folds with crisp geometric silhouettes. Ideal for mastering paper alignment.</p>
+                    </div>
+                    <div class="mt-6 pt-4 border-t border-stone-100 flex items-center justify-between text-xs font-bold text-[#4A7C59]">
+                        <span>4 Models &bull; 3–4 Steps</span>
+                        <i data-lucide="arrow-right" class="w-4 h-4 group-hover:translate-x-1 transition-transform"></i>
+                    </div>
+                </div>
+
+                <!-- Intermediate -->
+                <div onclick="selectDifficulty('Intermediate')" class="origami-card folded-corner rounded-2xl p-7 cursor-pointer group flex flex-col justify-between">
+                    <div>
+                        <div class="w-12 h-12 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-[#2B4C7E] mb-5 group-hover:bg-[#2B4C7E] group-hover:text-white transition-colors">
+                            <i data-lucide="layers" class="w-6 h-6"></i>
+                        </div>
+                        <h3 class="serif-title text-2xl font-bold text-stone-900 mb-2">Intermediate</h3>
+                        <p class="text-xs text-stone-600 leading-relaxed">Classic Japanese forms built on square, waterbomb, and bird bases with inside reverse folds.</p>
+                    </div>
+                    <div class="mt-6 pt-4 border-t border-stone-100 flex items-center justify-between text-xs font-bold text-[#2B4C7E]">
+                        <span>4 Models &bull; 4–6 Steps</span>
+                        <i data-lucide="arrow-right" class="w-4 h-4 group-hover:translate-x-1 transition-transform"></i>
+                    </div>
+                </div>
+
+                <!-- Expert -->
+                <div onclick="selectDifficulty('Expert')" class="origami-card folded-corner rounded-2xl p-7 cursor-pointer group flex flex-col justify-between">
+                    <div>
+                        <div class="w-12 h-12 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-[#C8963E] mb-5 group-hover:bg-[#C8963E] group-hover:text-white transition-colors">
+                            <i data-lucide="award" class="w-6 h-6"></i>
+                        </div>
+                        <h3 class="serif-title text-2xl font-bold text-stone-900 mb-2">Expert</h3>
+                        <p class="text-xs text-stone-600 leading-relaxed">Multi-layered petal folds, double blintz collapses, and intricate 3D sculptural shaping.</p>
+                    </div>
+                    <div class="mt-6 pt-4 border-t border-stone-100 flex items-center justify-between text-xs font-bold text-[#C8963E]">
+                        <span>4 Models &bull; 4–6 Steps</span>
+                        <i data-lucide="arrow-right" class="w-4 h-4 group-hover:translate-x-1 transition-transform"></i>
+                    </div>
+                </div>
+            </div>
+
+            <button onclick="selectDifficulty('All')" class="px-6 py-2.5 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-xs font-bold text-stone-700 transition-all">
+                View All 12 Models Without Filter
+            </button>
+        </div>
+
+        <!-- SCREEN 3: CHOOSE YOUR FOLD (12-MODEL LIBRARY) -->
+        <div id="screen-choose" class="screen-page hidden flex-1 flex flex-col p-6 sm:p-8 max-w-7xl mx-auto w-full overflow-y-auto">
+            <div class="flex flex-col md:flex-row items-start md:items-end justify-between mb-6 gap-4 pb-5 border-b border-stone-200">
+                <div>
+                    <span class="text-xs font-bold uppercase tracking-widest text-[#E04F33]">Blueprint Catalog</span>
+                    <h2 class="serif-title text-4xl font-bold text-stone-900 mt-1">Select an Origami Model</h2>
+                    <p class="text-stone-500 text-sm mt-1">Choose any blueprint to launch clear, step-by-step folding diagrams with directional guides.</p>
+                </div>
+
+                <!-- Category & Difficulty Filter Pills -->
+                <div class="flex flex-wrap items-center gap-2" id="filterBar">
+                    <button onclick="filterModels('All')" data-filter="All" class="filter-pill px-3.5 py-1.5 rounded-full text-xs font-bold bg-stone-900 text-white transition-all">All (12)</button>
+                    <button onclick="filterModels('Beginner')" data-filter="Beginner" class="filter-pill px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white border border-stone-200 text-stone-600 hover:border-stone-400 transition-all">Beginner (4)</button>
+                    <button onclick="filterModels('Intermediate')" data-filter="Intermediate" class="filter-pill px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white border border-stone-200 text-stone-600 hover:border-stone-400 transition-all">Intermediate (4)</button>
+                    <button onclick="filterModels('Expert')" data-filter="Expert" class="filter-pill px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white border border-stone-200 text-stone-600 hover:border-stone-400 transition-all">Expert (4)</button>
+                </div>
+            </div>
+
+            <div id="modelGridContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 pb-10">
+                <!-- Dynamically Populated 12 Model Cards -->
+            </div>
+        </div>
+
+        <!-- SCREEN 4: PRECISION STEP-BY-STEP FOLDING STAGE (2D BLUEPRINT STUDIO) -->
+        <div id="screen-fold" class="screen-page hidden flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+            <!-- Left Sidebar: Clear Step Instructions & Pro Tips -->
+            <aside class="w-full lg:w-[430px] border-b lg:border-b-0 lg:border-r border-stone-200 bg-white flex flex-col z-10 shrink-0 max-h-[48vh] lg:max-h-none overflow-y-auto shadow-2xs">
+                <!-- Progress Bar -->
+                <div class="w-full bg-stone-100 h-1.5 relative">
+                    <div id="progressBar" class="h-full bg-[#E04F33] transition-all duration-300" style="width: 16%"></div>
+                </div>
+
+                <div class="p-5 sm:p-7 flex-1 flex flex-col justify-between">
+                    <div>
+                        <!-- Top Breadcrumb & Step Counter -->
+                        <div class="flex items-center justify-between mb-4">
+                            <button onclick="navigateToScreen('screen-choose')" class="text-xs font-semibold text-stone-500 hover:text-stone-900 flex items-center gap-1 transition-colors">
+                                <i data-lucide="chevron-left" class="w-4 h-4"></i> All Models
+                            </button>
+                            <div class="flex items-center gap-2">
+                                <span id="modelBadge" class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#FAF8F5] text-[#E04F33] border border-stone-200">
+                                    Classic Crane
+                                </span>
+                                <span id="stepCounter" class="text-xs font-bold text-stone-700 bg-stone-100 px-2.5 py-0.5 rounded-full">
+                                    Step 1 of 6
+                                </span>
+                            </div>
+                        </div>
+
+                        <h2 id="stepTitle" class="serif-title text-3xl font-bold text-stone-900 mb-3 leading-tight">
+                            1. Diagonal Cross Creases
+                        </h2>
+
+                        <!-- Stupidly Simple "Do This Now" Callout -->
+                        <div class="bg-[#E04F33]/8 border border-[#E04F33]/25 rounded-xl p-3.5 mb-4">
+                            <p class="text-[10px] font-extrabold uppercase tracking-wider text-[#E04F33] mb-1">Do This Right Now</p>
+                            <p id="simpleActionLine" class="text-sm font-bold text-stone-900 leading-snug">
+                                Grab the bottom corner and fold it up to the top corner.
+                            </p>
+                        </div>
+
+                        <p id="stepDescription" class="text-sm sm:text-[15px] text-stone-700 leading-relaxed mb-5">
+                            Place your square paper color-side up. Fold diagonally corner-to-corner in both directions and unfold to create crisp guide creases.
+                        </p>
+
+                        <!-- Fold Metadata Cards -->
+                        <div class="grid grid-cols-2 gap-3 mb-5">
+                            <div class="bg-[#FAF8F5] border border-stone-200/90 rounded-xl p-3.5">
+                                <div class="flex items-center space-x-1.5 text-[#E04F33] text-[10px] font-bold uppercase tracking-wider mb-1">
+                                    <i data-lucide="corner-down-right" class="w-3.5 h-3.5"></i>
+                                    <span>Exact Action</span>
+                                </div>
+                                <span id="foldType" class="text-xs font-bold text-stone-900 block">Valley Fold</span>
+                            </div>
+                            <div class="bg-[#FAF8F5] border border-stone-200/90 rounded-xl p-3.5">
+                                <div class="flex items-center space-x-1.5 text-[#2B4C7E] text-[10px] font-bold uppercase tracking-wider mb-1">
+                                    <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+                                    <span>Paper &amp; Side</span>
+                                </div>
+                                <span id="paperOrientation" class="text-xs font-bold text-stone-900 block">Color Side Up</span>
+                            </div>
+                        </div>
+
+                        <!-- Unique Feature: Step Micro-Checklist (Align -> Fold -> Crease) -->
+                        <div class="bg-[#FAF8F5] border border-stone-200/90 rounded-xl p-3.5 mb-5">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-stone-500 flex items-center gap-1.5">
+                                    <i data-lucide="check-square" class="w-3.5 h-3.5 text-[#4A7C59]"></i>
+                                    Step Folding Checklist
+                                </span>
+                                <span id="checklistCount" class="text-[10px] font-bold text-[#4A7C59]">0/3 Done</span>
+                            </div>
+                            <div id="stepChecklistContainer" class="space-y-1.5">
+                                <!-- Populated dynamically per step -->
+                            </div>
+                        </div>
+
+                        <!-- Folding Tip Callout Box -->
+                        <div class="bg-amber-50/70 border border-amber-200/80 rounded-xl p-3.5 flex items-start gap-3">
+                            <div class="w-6 h-6 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center shrink-0 mt-0.5">
+                                <i data-lucide="lightbulb" class="w-3.5 h-3.5"></i>
+                            </div>
+                            <div>
+                                <p class="text-[11px] font-bold uppercase tracking-wider text-amber-900 mb-0.5">Precision Tip</p>
+                                <p id="stepTip" class="text-xs text-amber-900/90 leading-relaxed">
+                                    Align the corners carefully before pressing down from the center outward with your thumbnail.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Step Navigation Buttons -->
+                    <div class="pt-5 border-t border-stone-200 flex items-center justify-between gap-3 mt-6">
+                        <button id="prevStepBtn" class="flex-1 py-3 px-4 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-stone-700 font-semibold text-sm transition-all disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center gap-2">
+                            <i data-lucide="arrow-left" class="w-4 h-4"></i> Previous
+                        </button>
+                        <button id="nextStepBtn" class="flex-1 py-3 px-4 rounded-xl bg-[#E04F33] hover:bg-[#c94127] text-white font-bold text-sm shadow-sm transition-all flex items-center justify-center gap-2">
+                            Next Step <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Right Viewport: Large Interactive 2D Folding Blueprint Stage -->
+            <section class="flex-1 cutting-mat flex flex-col justify-between p-4 sm:p-6 lg:p-8 overflow-y-auto relative">
+                <!-- Top Bar: Diagram Legend & Working Paper Color Switcher -->
+                <div class="flex flex-wrap items-center justify-between gap-3 z-10">
+                    <!-- Standardized Origami Notation Legend -->
+                    <div class="bg-white/95 backdrop-blur-xs px-4 py-2 rounded-full border border-stone-200/90 shadow-2xs flex flex-wrap items-center gap-4 text-[11px] font-semibold text-stone-700">
+                        <span class="flex items-center gap-1.5">
+                            <svg width="22" height="6" viewBox="0 0 22 6"><line x1="0" y1="3" x2="22" y2="3" stroke="#2B4C7E" stroke-width="2.5" stroke-dasharray="4 3"/></svg>
+                            Valley Fold (Forward)
+                        </span>
+                        <span class="flex items-center gap-1.5">
+                            <svg width="22" height="6" viewBox="0 0 22 6"><line x1="0" y1="3" x2="22" y2="3" stroke="#E04F33" stroke-width="2.5" stroke-dasharray="8 2 2 2"/></svg>
+                            Mountain Fold (Back)
+                        </span>
+                        <span class="flex items-center gap-1.5">
+                            <svg width="20" height="10" viewBox="0 0 20 10"><path d="M2,8 Q10,1 17,7" fill="none" stroke="#1C1917" stroke-width="1.8"/><polygon points="15,4 19,8 14,9" fill="#1C1917"/></svg>
+                            Fold Direction
+                        </span>
+                    </div>
+
+                    <!-- Working Washi Paper Color Switcher -->
+                    <div class="bg-white/95 backdrop-blur-xs px-3.5 py-1.5 rounded-full border border-stone-200/90 shadow-2xs flex items-center gap-2">
+                        <span class="text-[11px] font-bold text-stone-500 mr-1">Washi Color:</span>
+                        <button type="button" onclick="setPaperColor('#E04F33', 'Vermilion Red')" title="Vermilion Red" class="paper-swatch w-5 h-5 rounded-full bg-[#E04F33] ring-2 ring-offset-1 ring-stone-900 transition-transform hover:scale-110"></button>
+                        <button type="button" onclick="setPaperColor('#2B4C7E', 'Indigo Dye')" title="Indigo Dye" class="paper-swatch w-5 h-5 rounded-full bg-[#2B4C7E] transition-transform hover:scale-110"></button>
+                        <button type="button" onclick="setPaperColor('#4A7C59', 'Matcha Green')" title="Matcha Green" class="paper-swatch w-5 h-5 rounded-full bg-[#4A7C59] transition-transform hover:scale-110"></button>
+                        <button type="button" onclick="setPaperColor('#C8963E', 'Kinpaku Gold')" title="Kinpaku Gold" class="paper-swatch w-5 h-5 rounded-full bg-[#C8963E] transition-transform hover:scale-110"></button>
+                        <button type="button" onclick="setPaperColor('#7E5A9B', 'Wisteria Plum')" title="Wisteria Plum" class="paper-swatch w-5 h-5 rounded-full bg-[#7E5A9B] transition-transform hover:scale-110"></button>
+                        <button type="button" onclick="setPaperColor('#D96B84', 'Sakura Pink')" title="Sakura Pink" class="paper-swatch w-5 h-5 rounded-full bg-[#D96B84] transition-transform hover:scale-110"></button>
+                    </div>
+                </div>
+
+                <!-- Center Stage: Dual Side-by-Side Folding Blueprint & Perspective Result -->
+                <div class="my-auto py-3 flex flex-col items-center justify-center w-full max-w-4xl mx-auto">
+                    <div class="w-full origami-card rounded-3xl p-4 sm:p-6">
+                        <!-- Header Info Bar -->
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-stone-100">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full" id="activeColorDot" style="background-color: #E04F33;"></span>
+                                <span class="text-xs font-bold text-stone-700" id="activeColorLabel">Vermilion Red Washi</span>
+                                <span class="text-xs text-stone-400">&bull; Dual-View Blueprint</span>
+                            </div>
+                            <div class="flex items-center gap-2 text-[11px]">
+                                <button id="xrayToggleBtn" type="button" onclick="toggleCreaseXray()" class="px-3 py-1 rounded-full border border-stone-200 bg-[#FAF8F5] hover:bg-stone-100 text-stone-700 font-bold flex items-center gap-1.5 transition-all">
+                                    <i data-lucide="scan-line" class="w-3.5 h-3.5 text-[#2B4C7E]"></i>
+                                    <span>Crease X-Ray Guides: <strong id="xrayStatusLabel">ON</strong></span>
+                                </button>
+                                <span id="paperRatioBadge" class="px-2.5 py-1 rounded-full bg-stone-100 text-stone-600 font-semibold border border-stone-200/80">
+                                    Format: 1:1 Square
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Side-by-Side Dual Blueprint Panels (Always Visible) -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <!-- Panel 1: Where to Fold (Action Diagram) -->
+                            <div class="flex flex-col bg-[#FAF8F5] rounded-2xl border border-stone-200/90 p-3.5 sm:p-4">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-[11px] font-bold uppercase tracking-wider text-[#E04F33] flex items-center gap-1.5">
+                                        <span id="actionStepBadge" class="w-5 h-5 rounded-full bg-stone-900 text-white text-[10px] inline-flex items-center justify-center">1</span>
+                                        <span id="actionPanelTitle">Fold on the Dotted Line</span>
+                                    </span>
+                                    <span class="text-[10px] font-semibold text-stone-400">Before Fold</span>
+                                </div>
+                                <div class="w-full aspect-[4/3] max-h-[260px] flex items-center justify-center relative overflow-hidden">
+                                    <svg id="actionBlueprintSVG" viewBox="0 0 320 240" class="w-full h-full max-w-[340px] max-h-[250px] overflow-visible">
+                                        <!-- Dynamically injected action diagram -->
+                                    </svg>
+                                </div>
+                            </div>
+
+                            <!-- Panel 2: Fold Perspective (3/4 Result View) -->
+                            <div class="flex flex-col bg-[#FAF8F5] rounded-2xl border border-stone-200/90 p-3.5 sm:p-4">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-[11px] font-bold uppercase tracking-wider text-[#2B4C7E] flex items-center gap-1.5">
+                                        <span class="w-4 h-4 rounded-full bg-[#2B4C7E] text-white text-[10px] inline-flex items-center justify-center">2</span>
+                                        Shape After Fold
+                                    </span>
+                                    <span class="text-[10px] font-semibold text-stone-400">Result View</span>
+                                </div>
+                                <div class="w-full aspect-[4/3] max-h-[260px] flex items-center justify-center relative overflow-hidden">
+                                    <svg id="resultBlueprintSVG" viewBox="0 0 320 240" class="w-full h-full max-w-[340px] max-h-[250px] overflow-visible">
+                                        <!-- Dynamically injected 3/4 perspective result -->
+                                    </svg>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Bottom Quick Caption inside Blueprint Card -->
+                        <div class="mt-4 pt-3 border-t border-stone-100 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500">
+                            <span id="diagramCaption" class="font-medium text-stone-700">Follow the directional arrows on the left and verify your paper shape against the 3/4 perspective on the right.</span>
+                            <span class="text-[11px] font-semibold text-[#2B4C7E] shrink-0">Both views update automatically per step</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bottom Step Filmstrip Navigator -->
+                <div class="w-full max-w-4xl mx-auto">
+                    <div class="bg-white/95 backdrop-blur-xs rounded-2xl border border-stone-200 p-2.5 shadow-sm">
+                        <div class="flex items-center justify-between px-2 mb-2">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-stone-400">All Steps Overview (Click to Jump)</span>
+                            <span class="text-[10px] font-semibold text-stone-500" id="filmstripProgressText">16% Complete</span>
+                        </div>
+                        <div id="stepFilmstrip" class="grid grid-cols-4 sm:grid-cols-8 gap-2">
+                            <!-- Dynamically populated step thumbnails -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- SCREEN 5: SAVE TO GALLERY & SHOWCASE -->
+        <div id="screen-gallery" class="screen-page hidden flex-1 flex flex-col p-6 sm:p-8 max-w-6xl mx-auto w-full overflow-y-auto">
+            <div class="text-center space-y-2 mb-8">
+                <span class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest bg-emerald-50 text-[#4A7C59] border border-emerald-200">Studio Archive</span>
+                <h2 class="serif-title text-4xl font-bold text-stone-900">Your Origami Collection</h2>
+                <p class="text-stone-500 text-sm max-w-lg mx-auto">Celebrate your completed folds and upload photographs of your physical paper creations.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch mb-10">
+                <!-- Latest Completed Model Card -->
+                <div class="origami-card folded-corner rounded-2xl p-6 flex flex-col items-center justify-center text-center space-y-4">
+                    <div class="w-full py-8 rounded-xl bg-[#FAF8F5] border border-stone-200 flex flex-col items-center justify-center p-4 relative">
+                        <div id="galleryPreviewIcon" class="w-28 h-24 mb-3 flex items-center justify-center">
+                            <!-- Injected SVG preview -->
+                        </div>
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-[#4A7C59] mb-1">Completed Blueprint</span>
+                        <h4 id="galleryModelName" class="serif-title font-bold text-2xl text-stone-900">Classic Orizuru Crane</h4>
+                        <p class="text-xs text-stone-500 mt-1">Ready for physical paper archival</p>
+                    </div>
+                </div>
+
+                <!-- Upload Real Fold Photo Card -->
+                <div class="origami-card rounded-2xl p-6 flex flex-col justify-between space-y-4">
+                    <div class="space-y-3">
+                        <h4 class="serif-title font-bold text-2xl text-stone-900 flex items-center gap-2">
+                            <i data-lucide="camera" class="w-5 h-5 text-[#2B4C7E]"></i> Archive Physical Fold
+                        </h4>
+                        <p class="text-xs text-stone-600 leading-relaxed">
+                            Folded this model with real paper? Snap a picture and add it to your personal studio showcase below.
+                        </p>
+                        <input type="file" id="photoUploadInput" accept="image/*" class="hidden" onchange="handlePhotoUpload(event)">
+                        <button type="button" onclick="document.getElementById('photoUploadInput').click()" class="w-full py-3.5 px-4 rounded-xl border-2 border-dashed border-stone-300 bg-[#FAF8F5] hover:bg-stone-100 hover:border-[#2B4C7E] text-stone-700 font-semibold text-sm transition-all flex items-center justify-center gap-2">
+                            <i data-lucide="upload" class="w-4 h-4 text-[#2B4C7E]"></i> Choose Photo to Save
+                        </button>
+                        <div id="uploadStatus" class="hidden text-xs text-[#4A7C59] font-bold text-center bg-emerald-50 py-2 rounded-lg border border-emerald-200">
+                            Saved to your studio collection!
+                        </div>
+                    </div>
+
+                    <button type="button" onclick="navigateToScreen('screen-choose')" class="w-full py-3.5 px-6 rounded-xl bg-stone-900 hover:bg-stone-800 text-white font-semibold text-sm transition-all flex items-center justify-center gap-2">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Fold Another Model
+                    </button>
+                </div>
+            </div>
+
+            <div class="border-t border-stone-200 pt-6 pb-10">
+                <h4 class="serif-title font-bold text-2xl text-stone-900 mb-4">Saved Studio Gallery</h4>
+                <div id="savedGalleryGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Quiz Modal Overlay -->
+    <div id="quizModal" class="hidden absolute inset-0 z-30 bg-stone-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white border border-stone-200 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
+            <button id="closeQuizBtn" type="button" class="absolute top-4 right-4 text-stone-400 hover:text-stone-800 p-1.5 rounded-lg hover:bg-stone-100 transition-colors">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+            <div class="flex items-center justify-between mb-4 pr-8">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-xl bg-[#FAF8F5] border border-stone-200 flex items-center justify-center text-[#E04F33]">
+                        <i data-lucide="sparkles" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="serif-title text-xl font-bold text-stone-900">Origami Knowledge</h3>
+                        <p id="quizCounterText" class="text-[11px] font-semibold text-stone-400">Question 1 of 4</p>
+                    </div>
+                </div>
+            </div>
+            <p class="text-sm font-medium text-stone-800 mb-4 leading-relaxed" id="quizQuestionText"></p>
+            <div class="space-y-2.5 mb-4" id="quizOptionsContainer"></div>
+            <div id="quizFeedback" class="hidden p-3 rounded-xl text-xs font-semibold mb-4"></div>
+            <div class="flex justify-end">
+                <button id="nextQuizBtn" type="button" class="hidden px-4 py-2 rounded-xl bg-stone-900 text-white text-xs font-bold hover:bg-stone-800 transition-all">
+                    Next Question &rarr;
+                </button>
+            </div>
+        </div>
+    </div>
