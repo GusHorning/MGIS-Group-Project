@@ -3,8 +3,46 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Foldology Studio — Bubbly Origami White &amp; Colored 2D Guide</title>
-    <meta name="description" content="A clean, bubbly 2D origami studio in crisp origami white and bright origami colors. Learn 12 classic folds step by step.">
+    <title>Foldology Studio — Interactive 2D Origami Guide</title>
+    <meta name="description" content="Interactive 2D origami guide with computed flat-folding animations, step-by-step instructions, thumbnails, and scrubbable fold progress.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <header class="topbar">
+        <div class="topbar-inner">
+            <a href="#/" class="brand" id="brandHome" aria-label="Foldology Studio Home">
+                <svg class="brand-logo" viewBox="0 0 44 44" aria-hidden="true">
+                    <rect x="2" y="2" width="40" height="40" rx="13" fill="#FFFFFF" stroke="#E8E3D9" stroke-width="1.5"/>
+                    <polygon points="22,7 37,22 22,37 7,22" fill="#FF5A4E"/>
+                    <polygon points="22,7 37,22 22,22" fill="#FFB020"/>
+                    <polygon points="22,22 37,22 22,37" fill="#29A9FF"/>
+                    <polygon points="7,22 22,22 22,37" fill="#16C79A"/>
+                    <line x1="7" y1="22" x2="37" y2="22" stroke="#FFFFFF" stroke-width="1.2" stroke-dasharray="2 2"/>
+                </svg>
+                <span class="brand-copy">
+                    <span class="brand-title">Foldology <span class="brand-badge">Bubbly 2D</span></span>
+                </span>
+            </a>
+
+            <nav class="topnav" aria-label="Navigation and Difficulty Levels">
+                <button type="button" class="nav-pill" data-level="all">All Folds</button>
+                <button type="button" class="nav-pill" data-level="beginner">Beginner</button>
+                <button type="button" class="nav-pill" data-level="intermediate">Intermediate</button>
+                <button type="button" class="nav-pill" data-level="expert">Expert</button>
+            </nav>
+        </div>
+    </header>
+
+    <main id="app" tabindex="-1"></main>
+
+    <footer class="footer">
+        <p><strong>Foldology Studio:</strong> Interactive 2D flat-origami guide with computed fold lines, scrubbable animations, and step-by-step instructions.</p>
+    </footer>
+
+    <script src="script.js" defer></script>
+</body>
+</html>
