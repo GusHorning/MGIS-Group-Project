@@ -170,6 +170,19 @@ function animateFlip(state, axis, t) {
     return polys;
 }
 
+function animateSpin(state, axis, t) {
+    const c = Math.cos(2 * Math.PI * t);
+    const flipped = c < 0;
+    const f = (p) => [axis + (p[0] - axis) * c, p[1]];
+    let polys = state.polys.map((p) => {
+        const q = makePoly(p.pts.map(f), flipped ? 1 - p.side : p.side, p.marks, p.creases.map((s) => s.map(f)));
+        q.shade = 0.25 * (1 - Math.abs(c));
+        return q;
+    });
+    if (flipped) polys = polys.reverse();
+    return polys;
+}
+
 function guideFor(state, op) {
     const split = splitFold(state, op);
     const { L } = split;
@@ -211,6 +224,10 @@ function buildModel(model) {
             ops.push({ op, before: start, split, after });
             state = after;
         });
+        if (step.ops.length === 0) {
+            const axis = model.view[0] + model.view[2] / 2;
+            guides.push({ type: 'flip', axis });
+        }
         return { before, after: state, ops, guides };
     });
     return model;
@@ -712,14 +729,67 @@ function guidesSVG(step, sd, view, uid) {
     return s;
 }
 
+function decorSVG(model) {
+    const ink = model.edge || '#1D2229';
+    if (model.id === 'fox') {
+        return `<g stroke="${ink}" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="84" cy="142" r="3.5" fill="${ink}"/>
+            <circle cx="116" cy="142" r="3.5" fill="${ink}"/>
+            <polygon points="94,160 106,160 100,167" fill="${ink}"/>
+            <line x1="66" y1="152" x2="80" y2="154" stroke-width="1.8"/>
+            <line x1="65" y1="159" x2="79" y2="159" stroke-width="1.8"/>
+            <line x1="134" y1="152" x2="120" y2="154" stroke-width="1.8"/>
+            <line x1="135" y1="159" x2="121" y2="159" stroke-width="1.8"/>
+        </g>`;
+    }
+    if (model.id === 'fish') {
+        return `<g stroke="${ink}" fill="none" stroke-linecap="round">
+            <circle cx="154" cy="94" r="3.5" fill="${ink}"/>
+            <path d="M134,84 Q126,100 134,116" stroke-width="2"/>
+            <path d="M110,90 Q102,96 110,102" stroke-width="1.8"/>
+            <path d="M110,104 Q102,110 110,116" stroke-width="1.8"/>
+            <path d="M90,96 Q82,102 90,108" stroke-width="1.8"/>
+        </g>`;
+    }
+    if (model.id === 'teller') {
+        return `<g>
+            <circle cx="75" cy="75" r="7" fill="#FF5A4E"/>
+            <circle cx="125" cy="75" r="7" fill="#2596FF"/>
+            <circle cx="75" cy="125" r="7" fill="#10B981"/>
+            <circle cx="125" cy="125" r="7" fill="#F59E0B"/>
+        </g>`;
+    }
+    if (model.id === 'kite') {
+        return `<g stroke="${ink}" fill="none" stroke-linecap="round" stroke-opacity="0.45">
+            <line x1="25" y1="25" x2="175" y2="175" stroke-width="1.6" stroke-dasharray="4 4"/>
+            <line x1="65" y1="135" x2="135" y2="65" stroke-width="1.6" stroke-dasharray="4 4"/>
+        </g>`;
+    }
+    return '';
+}
+
 function renderStepSVG(model, si, T) {
     const step = model.steps[si];
     const sd = model.stepData[si];
     const n = sd.ops.length;
+    const isFinalStep = si === model.steps.length - 1;
     const uid = `${model.id}-${si}`;
-    let body, guides = '';
-    if (n === 0 || T >= 0.9995) {
+    let body, guides = '', decor = '';
+    if (n === 0) {
+        if (T <= 0.0005) {
+            body = drawPolys(model, sd.after.polys);
+            guides = guidesSVG(step, sd, model.view, uid);
+            if (isFinalStep) decor = decorSVG(model);
+        } else if (T >= 0.9995) {
+            body = drawPolys(model, sd.after.polys);
+            if (isFinalStep) decor = decorSVG(model);
+        } else {
+            const axis = model.view[0] + model.view[2] / 2;
+            body = drawPolys(model, animateSpin(sd.after, axis, T));
+        }
+    } else if (T >= 0.9995) {
         body = drawPolys(model, sd.after.polys);
+        if (isFinalStep) decor = decorSVG(model);
     } else if (T <= 0.0005) {
         body = drawPolys(model, sd.before.polys);
         guides = guidesSVG(step, sd, model.view, uid);
@@ -732,11 +802,11 @@ function renderStepSVG(model, si, T) {
         else if (o.op.type === 'flip') polys = animateFlip(o.before, o.op.axis, t);
         body = drawPolys(model, polys);
     }
-    return `<svg viewBox="${model.view.join(' ')}" role="img" aria-label="${model.name}, step ${si + 1}: ${step.title}">${makeDefs(uid)}<g filter="url(#shadow-${uid})">${body}</g>${guides}</svg>`;
+    return `<svg viewBox="${model.view.join(' ')}" role="img" aria-label="${model.name}, step ${si + 1}: ${step.title}">${makeDefs(uid)}<g filter="url(#shadow-${uid})">${body}${decor}</g>${guides}</svg>`;
 }
 
-function renderThumbSVG(model, polys) {
-    return `<svg viewBox="${model.view.join(' ')}" aria-hidden="true">${drawPolys(model, polys)}</svg>`;
+function renderThumbSVG(model, polys, withDecor) {
+    return `<svg viewBox="${model.view.join(' ')}" aria-hidden="true">${drawPolys(model, polys)}${withDecor ? decorSVG(model) : ''}</svg>`;
 }
 
 const finalPolys = (model) => model.stepData[model.stepData.length - 1].after.polys;
@@ -805,7 +875,7 @@ function showLevels() {
                     <span class="pill">${l.name}</span>
                     <h2>${l.name} folds</h2>
                     <p>${l.blurb}</p>
-                    <div class="thumb-row">${ms.map((m) => `<div class="mini">${renderThumbSVG(m, finalPolys(m))}</div>`).join('')}</div>
+                    <div class="thumb-row">${ms.map((m) => `<div class="mini">${renderThumbSVG(m, finalPolys(m), true)}</div>`).join('')}</div>
                     <div class="meta"><span>${ms.length} folds</span><span>${l.range}</span></div>
                     <span class="cta">See the folds &rarr;</span>
                 </button>`;
@@ -833,7 +903,7 @@ function showAllFolds() {
                 return `
                 <button type="button" class="card" data-open-fold="${m.id}" style="--accent:${level.color}">
                     <span class="pill">${level.name}</span>
-                    <div class="mini big">${renderThumbSVG(m, finalPolys(m))}</div>
+                    <div class="mini big">${renderThumbSVG(m, finalPolys(m), true)}</div>
                     <h3>${m.name}</h3>
                     <p>${m.blurb}</p>
                     <div class="meta"><span>${m.steps.length} steps</span><span>${m.time}</span></div>
@@ -862,7 +932,7 @@ function showModels(levelId) {
         <div class="grid-3">
             ${modelsOf(levelId).map((m) => `
                 <button type="button" class="card" data-open-fold="${m.id}" style="--accent:${level.color}">
-                    <div class="mini big">${renderThumbSVG(m, finalPolys(m))}</div>
+                    <div class="mini big">${renderThumbSVG(m, finalPolys(m), true)}</div>
                     <h3>${m.name}</h3>
                     <p>${m.blurb}</p>
                     <div class="meta"><span>${m.steps.length} steps</span><span>${m.time}</span></div>
@@ -899,7 +969,7 @@ function showGuide(id, stepIdx) {
                     <div class="controls">
                         <button class="btn primary" id="playBtn" type="button">&#9654; Play fold</button>
                         <button class="btn" id="resetBtn" type="button">&#8634; Reset</button>
-                        <label class="scrub"><span>Fold progress <b id="pct">0%</b></span>
+                        <label class="scrub"><span><span id="scrubTitle">Fold progress</span> <b id="pct">0%</b></span>
                             <input id="scrub" type="range" min="0" max="100" value="0" aria-label="Fold progress">
                         </label>
                     </div>
@@ -965,17 +1035,24 @@ function updateGuide() {
 
     drawStage();
     const scrub = document.getElementById('scrub');
+    const scrubTitle = document.getElementById('scrubTitle');
     const playBtn = document.getElementById('playBtn');
     const resetBtn = document.getElementById('resetBtn');
     const bar = document.getElementById('bar');
     const prog = document.querySelector('.progress');
 
-    if (scrub) scrub.disabled = !hasOps;
-    if (playBtn) {
-        playBtn.disabled = !hasOps;
-        playBtn.innerHTML = '&#9654; Play fold';
+    if (scrub) {
+        scrub.disabled = false;
+        scrub.setAttribute('aria-label', hasOps ? 'Fold progress' : 'Rotation');
     }
-    if (resetBtn) resetBtn.disabled = !hasOps;
+    if (scrubTitle) {
+        scrubTitle.textContent = hasOps ? 'Fold progress' : 'Rotation';
+    }
+    if (playBtn) {
+        playBtn.disabled = false;
+        playBtn.innerHTML = hasOps ? '&#9654; Play fold' : '&#9654; Rotate fold';
+    }
+    if (resetBtn) resetBtn.disabled = false;
 
     const pctDone = Math.round(((done ? n : step) / n) * 100);
     if (bar) bar.style.width = pctDone + '%';
@@ -987,7 +1064,7 @@ function updateGuide() {
         </button>`;
     const resultThumbs = model.steps.map((st, i) => `
         <button class="thumb ${i + 1 === step && !done ? 'active' : ''} ${i + 1 < step || done ? 'done' : ''}" type="button" data-i="${i + 1}" aria-label="Paper after step ${i + 1}">
-            <div class="mini">${renderThumbSVG(model, model.stepData[i].after.polys)}</div><span>${i + 1}</span>
+            <div class="mini">${renderThumbSVG(model, model.stepData[i].after.polys, i === n - 1)}</div><span>${i + 1}</span>
         </button>`).join('');
     const thumbs = document.getElementById('thumbs');
     if (thumbs) {
@@ -1047,7 +1124,10 @@ function stopPlay() {
     if (G.raf) cancelAnimationFrame(G.raf);
     G.raf = 0;
     const btn = document.getElementById('playBtn');
-    if (btn) btn.innerHTML = '&#9654; Play fold';
+    if (btn) {
+        const hasOps = G.model.steps[G.step].ops.length > 0;
+        btn.innerHTML = hasOps ? '&#9654; Play fold' : '&#9654; Rotate fold';
+    }
 }
 
 function togglePlay() {
@@ -1098,7 +1178,7 @@ document.addEventListener('keydown', (e) => {
     } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
         goStep(G.done ? G.step : G.step - 1);
-    } else if (e.key === ' ' && e.target.tagName !== 'BUTTON' && G.model.steps[G.step].ops.length) {
+    } else if (e.key === ' ' && e.target.tagName !== 'BUTTON') {
         e.preventDefault();
         togglePlay();
     }
