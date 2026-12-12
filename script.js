@@ -703,9 +703,6 @@ function guidesSVG(step, sd, view, uid) {
     (step.refs || []).forEach((r) => {
         s += `<line x1="${r[0][0]}" y1="${r[0][1]}" x2="${r[1][0]}" y2="${r[1][1]}" stroke="#475569" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round" opacity=".8"/>`;
     });
-    (step.dots || []).forEach((d) => {
-        s += `<circle cx="${d[0]}" cy="${d[1]}" r="7" fill="none" stroke="${MARK_COLOR}" stroke-width="3"/><circle cx="${d[0]}" cy="${d[1]}" r="2" fill="${MARK_COLOR}"/>`;
-    });
     sd.guides.forEach((g) => {
         if (g.type === 'flip') {
             const y = view[1] + 16, x0 = g.axis - 46, x1 = g.axis + 46;
@@ -927,8 +924,7 @@ function showModels(levelId) {
     document.title = `${level.name} Folds — Foldology Studio`;
     app.innerHTML = `
         <button type="button" class="crumb" id="backToLevels">&larr; All levels</button>
-        <h1 class="page-title">${level.name} folds</h1>
-        <p class="page-sub">${level.blurb}</p>
+        <h1 class="page-title" style="margin-bottom: 1rem;">${level.name} folds</h1>
         <div class="grid-3">
             ${modelsOf(levelId).map((m) => `
                 <button type="button" class="card" data-open-fold="${m.id}" style="--accent:${level.color}">
